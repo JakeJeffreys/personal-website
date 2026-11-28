@@ -17,7 +17,7 @@ export const experiments: Experiment[] = [
   {
     slug: "dice",
     title: "Dice",
-    blurb: "Roll one to six dice and see the total.",
+    blurb: "Mix d4 to d20 and a cursed die, with a dry narrator, odds, and a histogram.",
     added: "2026-11-27",
   },
 ];
