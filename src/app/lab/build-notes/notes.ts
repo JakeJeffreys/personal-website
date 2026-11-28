@@ -22,8 +22,9 @@ type Pull = {
   head: { ref: string };
   labels: { name: string }[];
 };
-type Issue = { number: number; title: string; pull_request?: unknown };
-type Comment = { issue_url: string; body: string };
+type Issue = { number: number; title: string };
+type Comment = { body: string };
+type IssueEvent = { event: string; label?: { name: string } };
 
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(`${API}${path}`, {
@@ -50,37 +51,39 @@ export function extractNotes(body: string | null): string | null {
 /** Returns null when GitHub can't be reached, so the page can show a fallback. */
 export async function getBuildNotes(): Promise<Note[] | null> {
   try {
-    // Four repo-wide list calls per hour keep this far under the 60 requests an hour limit.
-    const [pulls, issues, c1, c2] = await Promise.all([
-      get<Pull[]>("/pulls?state=closed&sort=updated&direction=desc&per_page=100"),
-      get<Issue[]>("/issues?state=all&per_page=100"),
-      get<Comment[]>("/issues/comments?sort=created&direction=desc&per_page=100"),
-      get<Comment[]>("/issues/comments?sort=created&direction=desc&per_page=100&page=2"),
-    ]);
-    const comments = [...c1, ...c2];
-    const titles = new Map(issues.filter((i) => !i.pull_request).map((i) => [i.number, i.title]));
+    const pulls = await get<Pull[]>("/pulls?state=closed&sort=updated&direction=desc&per_page=100");
+    const withNotes = pulls
+      .filter((p) => p.merged_at && p.head.ref.startsWith("agent/"))
+      .map((p) => ({ p, note: extractNotes(p.body) }))
+      .filter((x): x is { p: Pull; note: string } => x.note !== null);
 
-    const notes: Note[] = [];
-    for (const p of pulls) {
-      if (!p.merged_at || !p.head.ref.startsWith("agent/")) continue;
-      const note = extractNotes(p.body);
-      if (!note) continue;
-      const issue = Number(p.body?.match(/Implements #(\d+)/)?.[1] ?? p.head.ref.match(/issue-(\d+)/)?.[1]) || null;
-      const mine = comments.filter((c) => c.issue_url.endsWith(`/issues/${p.number}`));
-      notes.push({
-        pr: p.number,
-        prUrl: p.html_url,
-        issue,
-        issueUrl: issue ? `https://github.com/${REPO}/issues/${issue}` : null,
-        title: (issue && titles.get(issue)) || `Pull request #${p.number}`,
-        merged: p.merged_at,
-        note,
-        autoRevisions: mine.filter((c) => c.body.startsWith("<!-- agent-autorevise -->")).length,
-        revises: mine.filter((c) => c.body.startsWith("/revise")).length,
-        needsJake:
-          p.labels.some((l) => l.name === "needs-jake") || mine.some((c) => c.body.includes("Labelled `needs-jake`")),
-      });
-    }
+    // Per-PR lookups only for PRs that have notes, so old entries stay accurate without a fixed window.
+    const notes = await Promise.all(
+      withNotes.map(async ({ p, note }): Promise<Note> => {
+        const issue = Number(p.body?.match(/Implements #(\d+)/)?.[1] ?? p.head.ref.match(/issue-(\d+)/)?.[1]) || null;
+        const [comments, events, issueData] = await Promise.all([
+          get<Comment[]>(`/issues/${p.number}/comments?per_page=100`),
+          get<IssueEvent[]>(`/issues/${p.number}/events?per_page=100`),
+          issue ? get<Issue>(`/issues/${issue}`) : Promise.resolve(null),
+        ]);
+        return {
+          pr: p.number,
+          prUrl: p.html_url,
+          issue,
+          issueUrl: issue ? `https://github.com/${REPO}/issues/${issue}` : null,
+          title: issueData?.title || `Pull request #${p.number}`,
+          merged: p.merged_at as string,
+          note,
+          autoRevisions: comments.filter((c) => c.body.startsWith("<!-- agent-autorevise -->")).length,
+          revises: comments.filter((c) => c.body.startsWith("/revise")).length,
+          // Events keep the history after merge-gate removes the label.
+          needsJake:
+            p.labels.some((l) => l.name === "needs-jake") ||
+            events.some((e) => e.event === "labeled" && e.label?.name === "needs-jake") ||
+            comments.some((c) => c.body.includes("Labelled `needs-jake`")),
+        };
+      }),
+    );
     return notes.sort((a, b) => b.merged.localeCompare(a.merged));
   } catch (err) {
     console.error("Build notes fetch failed:", err);
