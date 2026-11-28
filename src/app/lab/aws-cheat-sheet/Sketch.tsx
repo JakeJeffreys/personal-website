@@ -75,7 +75,7 @@ export default function Sketch({ diagram, title, flow, id }: { diagram: DiagramD
             {e.dashed ? <path d={wobbleLine(rng(`${id}e${i}`), s.x, s.y, t.x, t.y)} strokeDasharray="4 3" /> : <path d={wobbleLine(rng(`${id}e${i}`), s.x, s.y, t.x, t.y)} {...draw()} />}
             <path d={head} {...draw()} />
             {e.label && (
-              <text x={(s.x + t.x) / 2 + 4} y={(s.y + t.y) / 2 - 4} fill={color(e.color)} stroke="none" fontSize={12}>
+              <text x={(s.x + t.x) / 2 + (e.lx ?? 4)} y={(s.y + t.y) / 2 + (e.ly ?? -4)} fill={color(e.color)} stroke="none" fontSize={12}>
                 {e.label}
               </text>
             )}

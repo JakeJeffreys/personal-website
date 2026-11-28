@@ -17,22 +17,25 @@ export default function Board() {
     <>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {patterns.map((p) => (
-          <li key={p.id}>
-            <button type="button" onClick={() => show(p)} aria-haspopup="dialog" className="wb-card block h-full w-full cursor-pointer p-3 text-left">
-              <h2 className="wb-hand text-2xl font-bold leading-none">{p.title}</h2>
-              <Sketch diagram={p.diagram} title={`${p.title} diagram`} flow={p.flow} id={`c-${p.id}`} />
-              <p className="mt-2 text-[13px] leading-5">
-                <span className="wb-hand text-lg font-bold" style={{ color: "var(--wb-green)" }}>use it when </span>
-                {p.use}
-              </p>
-              <p className="mt-1 text-[13px] leading-5">
-                <span className="wb-hand text-lg font-bold" style={{ color: "var(--wb-red)" }}>gotcha </span>
-                {p.gotcha}
-              </p>
-              <span className="wb-hand mt-2 block text-lg" style={{ color: "var(--wb-blue)" }}>
-                tap for more →
-              </span>
-            </button>
+          <li key={p.id} className="wb-card relative h-full p-3">
+            <h2 className="wb-hand text-2xl font-bold leading-none">
+              {/* The button wraps only the title; its ::after stretches the click target over the card. */}
+              <button type="button" onClick={() => show(p)} aria-haspopup="dialog" className="cursor-pointer text-left after:absolute after:inset-0 after:content-['']">
+                {p.title}
+              </button>
+            </h2>
+            <Sketch diagram={p.diagram} title={`${p.title} diagram`} flow={p.flow} id={`c-${p.id}`} />
+            <p className="mt-2 text-[13px] leading-5">
+              <span className="wb-hand text-lg font-bold" style={{ color: "var(--wb-green)" }}>use it when </span>
+              {p.use}
+            </p>
+            <p className="mt-1 text-[13px] leading-5">
+              <span className="wb-hand text-lg font-bold" style={{ color: "var(--wb-red)" }}>gotcha </span>
+              {p.gotcha}
+            </p>
+            <span aria-hidden className="wb-hand mt-2 block text-lg" style={{ color: "var(--wb-blue)" }}>
+              tap for more →
+            </span>
           </li>
         ))}
       </ul>

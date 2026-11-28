@@ -1,7 +1,7 @@
 // Diagrams are data: boxes (nodes), arrows (edges) and dashed boundaries (groups) in a 320-wide space.
 export type Marker = "ink" | "blue" | "red" | "green";
 export type Node = { id: string; label: string; x: number; y: number; w: number; h?: number; color?: Marker; text?: boolean };
-export type Edge = { from: string; to: string; label?: string; dashed?: boolean; color?: Marker };
+export type Edge = { from: string; to: string; label?: string; lx?: number; ly?: number; dashed?: boolean; color?: Marker };
 export type Group = { label: string; x: number; y: number; w: number; h: number; color?: Marker };
 export type Diagram = { h: number; nodes: Node[]; edges: Edge[]; groups?: Group[] };
 export type Pattern = {
@@ -32,7 +32,7 @@ export const patterns: Pattern[] = [
         { id: "s", label: "S3 bucket", x: 236, y: 62, w: 76, color: "red" },
       ],
       edges: [
-        { from: "u", to: "r", label: "DNS", dashed: true },
+        { from: "u", to: "r", label: "DNS", lx: -30, ly: -4, dashed: true },
         { from: "u", to: "c" },
         { from: "c", to: "s", label: "OAC" },
         { from: "a", to: "c", label: "TLS", dashed: true, color: "green" },
@@ -43,17 +43,17 @@ export const patterns: Pattern[] = [
     id: "serverless-api",
     title: "Serverless API",
     use: "Spiky or low traffic HTTP APIs where you want no servers to run.",
-    gotcha: "Lambda cold starts, and API Gateway's 29 second default timeout, limit long requests.",
+    gotcha: "Lambda cold starts add latency, and API Gateway cuts requests off at its 29 second default timeout.",
     flow: "A client calls API Gateway, which invokes a Lambda function. The function reads and writes a DynamoDB table. Cognito can authorize requests at the gateway.",
     notes: ["Design DynamoDB keys around your access patterns before you write code.", "Set Lambda concurrency limits so a spike cannot overwhelm downstream systems.", "HTTP APIs are cheaper than REST APIs if you do not need the extra features."],
     diagram: {
       h: 120,
       nodes: [
-        { id: "c", label: "Client", x: 4, y: 56, w: 50 },
-        { id: "g", label: "API Gateway", x: 72, y: 56, w: 80, color: "blue" },
-        { id: "a", label: "Cognito", x: 82, y: 6, w: 60, color: "green" },
-        { id: "l", label: "Lambda", x: 176, y: 56, w: 56, color: "red" },
-        { id: "d", label: "DynamoDB", x: 254, y: 56, w: 62, color: "blue" },
+        { id: "c", label: "Client", x: 2, y: 56, w: 46 },
+        { id: "g", label: "API Gateway", x: 64, y: 56, w: 78, color: "blue" },
+        { id: "a", label: "Cognito", x: 72, y: 6, w: 60, color: "green" },
+        { id: "l", label: "Lambda", x: 160, y: 56, w: 52, color: "red" },
+        { id: "d", label: "DynamoDB", x: 234, y: 56, w: 82, color: "blue" },
       ],
       edges: [
         { from: "c", to: "g" },
@@ -75,10 +75,10 @@ export const patterns: Pattern[] = [
       groups: [{ label: "VPC", x: 62, y: 2, w: 256, h: 146 }],
       nodes: [
         { id: "u", label: "Users", x: 4, y: 62, w: 46 },
-        { id: "l", label: "ALB", x: 72, y: 62, w: 44, color: "blue" },
-        { id: "a", label: "Fargate · AZ a", x: 144, y: 24, w: 84, color: "red" },
-        { id: "b", label: "Fargate · AZ b", x: 144, y: 100, w: 84, color: "red" },
-        { id: "d", label: "RDS Multi-AZ", x: 250, y: 62, w: 64, color: "blue" },
+        { id: "l", label: "ALB", x: 70, y: 62, w: 44, color: "blue" },
+        { id: "a", label: "Fargate AZ a", x: 138, y: 24, w: 76, color: "red" },
+        { id: "b", label: "Fargate AZ b", x: 138, y: 100, w: 76, color: "red" },
+        { id: "d", label: "RDS Multi-AZ", x: 236, y: 62, w: 80, color: "blue" },
       ],
       edges: [
         { from: "u", to: "l" },
@@ -99,11 +99,11 @@ export const patterns: Pattern[] = [
     diagram: {
       h: 120,
       nodes: [
-        { id: "p", label: "Producer", x: 4, y: 20, w: 60 },
-        { id: "q", label: "SQS queue", x: 94, y: 20, w: 66, color: "blue" },
-        { id: "l", label: "Lambda", x: 190, y: 20, w: 56, color: "red" },
-        { id: "w", label: "Result", x: 270, y: 20, w: 46 },
-        { id: "x", label: "DLQ", x: 106, y: 80, w: 42, color: "red" },
+        { id: "p", label: "Producer", x: 2, y: 20, w: 58 },
+        { id: "q", label: "SQS queue", x: 84, y: 20, w: 66, color: "blue" },
+        { id: "l", label: "Lambda", x: 196, y: 20, w: 54, color: "red" },
+        { id: "w", label: "Result", x: 272, y: 20, w: 44 },
+        { id: "x", label: "DLQ", x: 96, y: 80, w: 42, color: "red" },
       ],
       edges: [
         { from: "p", to: "q" },
