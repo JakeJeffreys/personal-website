@@ -23,7 +23,7 @@
 
 /*
   Every token is declared here first. html.dark below only REDEFINES these
-  values, never introduces new ones. Dark is the default theme (ThemeProvider).
+  values, never introduces new ones. Light is the default theme (ThemeProvider).
   Neutral zinc palette plus one blue accent.
 */
 :root {
