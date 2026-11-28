@@ -10,8 +10,8 @@ export type Experiment = {
 export const experiments: Experiment[] = [
   {
     slug: "build-notes",
-    title: "Build notes",
-    blurb: "The build agent's own logbook, one entry per merged PR.",
+    title: "Ship's log",
+    blurb: "The build agent's ship's log, one voyage per merged PR.",
     added: "2026-11-28",
   },
   {

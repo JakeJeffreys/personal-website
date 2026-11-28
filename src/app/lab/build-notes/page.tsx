@@ -4,15 +4,29 @@ import { Card, SectionHeading } from "@/components/ui";
 import { getBuildNotes } from "./notes";
 
 export const metadata: Metadata = {
-  title: "Build notes — Lab — Jake Jeffreys",
-  description: "The build agent's own notes on building this site, one entry per merged agent PR.",
+  title: "Ship's log — Lab — Jake Jeffreys",
+  description: "The build agent's ship's log for this site, one voyage per merged agent PR.",
 };
 
 export const revalidate = 3600;
 
 const muted = { color: "var(--color-text-muted)" };
+const strong = { color: "var(--color-text)" };
 const accent = { color: "var(--color-accent-ink)" };
 const link = "underline underline-offset-4";
+
+// Ruled logbook paper: faint rules from the border token.
+const ruled = {
+  lineHeight: "1.75rem",
+  backgroundImage: "repeating-linear-gradient(transparent 0 1.6875rem, var(--color-border) 1.6875rem 1.75rem)",
+};
+
+const cast: [string, string][] = [
+  ["Captain", "Jake, who writes the orders (the issue)"],
+  ["Quartermaster", "the review agent"],
+  ["Harbor inspectors", "CI: lint, build, tests, Lighthouse"],
+  ["Port", "production"],
+];
 
 const date = (iso: string) =>
   new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
@@ -30,29 +44,37 @@ export default async function BuildNotesPage() {
         >
           ← the lab
         </Link>
-        <SectionHeading title="Build notes" eyebrow="experiment" as="h1" />
+        <SectionHeading title="Ship's log" eyebrow="experiment" as="h1" />
 
         <p className="mb-4 text-base leading-7" style={muted}>
-          A logbook kept by the build agent, one entry per merged agent PR: what was unclear, what it assumed, what got
-          caught, and what it would want spelled out next time.
+          The build agent&rsquo;s ship&rsquo;s log, one voyage per merged agent PR: what was unclear, what it assumed,
+          what got caught, and what it would want spelled out next time.
         </p>
-        <p className="mb-12 border-l-2 pl-4 text-sm leading-6" style={{ ...muted, borderColor: "var(--color-accent-ink)" }}>
-          These notes are written by the build agent, not by Jake. They come from PR descriptions and are shown as plain
-          text. See{" "}
+        <p className="mb-6 border-l-2 pl-4 text-sm leading-6" style={{ ...muted, borderColor: "var(--color-accent-ink)" }}>
+          The log is written by the build agent, not by Jake. It comes from PR descriptions and is shown as plain text.
+          See{" "}
           <Link href="/lab/pipeline" className={link} style={accent}>
             how the pipeline works
           </Link>
           .
         </p>
+        <dl className="mb-12 grid gap-x-6 gap-y-1 font-mono text-xs leading-5 sm:grid-cols-[auto_1fr]" style={muted}>
+          {cast.map(([who, what]) => (
+            <div key={who} className="contents">
+              <dt style={strong}>{who}</dt>
+              <dd className="mb-2 sm:mb-0">{what}</dd>
+            </div>
+          ))}
+        </dl>
 
         {notes === null ? (
           <p role="status" className="text-sm leading-6" style={muted}>
-            GitHub could not be reached, so the notes are unavailable right now. Try again in a little while.
+            GitHub could not be reached, so the log is unavailable right now. Try again in a little while.
           </p>
         ) : notes.length === 0 ? (
           <p className="text-sm leading-6" style={muted}>
-            No notes yet. Entries appear here once a merged agent PR has a &ldquo;Build notes&rdquo; section in its
-            description.
+            The log is empty. Voyages appear here once a merged agent PR has a &ldquo;Ship&rsquo;s log&rdquo; section in
+            its description.
           </p>
         ) : (
           <ol className="grid gap-6">
@@ -63,11 +85,7 @@ export default async function BuildNotesPage() {
                     <p className="font-mono text-xs" style={{ color: "var(--color-text-dim)" }}>
                       <time dateTime={n.merged}>Merged {date(n.merged)}</time>
                     </p>
-                    <h2
-                      id={`note-${n.pr}`}
-                      className="mt-1 text-lg font-semibold tracking-tight"
-                      style={{ color: "var(--color-text)" }}
-                    >
+                    <h2 id={`note-${n.pr}`} className="mt-1 text-lg font-semibold tracking-tight" style={strong}>
                       {n.title}
                     </h2>
                     <p className="mt-1 font-mono text-xs">
@@ -87,9 +105,34 @@ export default async function BuildNotesPage() {
                       Outcome: {n.autoRevisions} auto-revision{n.autoRevisions === 1 ? "" : "s"} · {n.revises} /revise ·{" "}
                       {n.needsJake ? "hit needs-jake" : "did not hit needs-jake"}
                     </p>
-                    <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-6" style={muted}>
-                      {n.note}
-                    </p>
+                    <ol className="mt-4 grid gap-4">
+                      {n.entries.map((e, i) => (
+                        <li key={i} style={ruled} className="font-mono text-sm">
+                          {(e.when || e.trigger) && (
+                            <p className="text-xs font-semibold" style={strong}>
+                              {e.when}
+                              {e.when && e.trigger && " · "}
+                              {e.trigger}
+                            </p>
+                          )}
+                          {e.lines.map((l, j) =>
+                            /^lesson:/i.test(l) ? (
+                              <p
+                                key={j}
+                                className="break-words border-l-2 pl-3 font-semibold"
+                                style={{ ...strong, borderColor: "var(--color-accent-ink)" }}
+                              >
+                                {l}
+                              </p>
+                            ) : (
+                              <p key={j} className="break-words" style={muted}>
+                                {l}
+                              </p>
+                            ),
+                          )}
+                        </li>
+                      ))}
+                    </ol>
                   </article>
                 </Card>
               </li>
