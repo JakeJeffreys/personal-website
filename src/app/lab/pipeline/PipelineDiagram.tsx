@@ -70,7 +70,7 @@ export default function PipelineDiagram() {
   const muted = { color: "var(--color-text-muted)" };
 
   return (
-    <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
       <p className="sr-only">
         The pipeline has {stages.length} stages in order: {stages.map((s) => s.title).join(", then ")}. Each stage is a
         button that shows its trigger, what runs it, and its guardrails. Three loops return to the build agent: /revise
@@ -104,7 +104,7 @@ export default function PipelineDiagram() {
           </p>
         </div>
 
-        <div className="hidden md:grid md:grid-cols-4" style={{ paddingRight: GUTTER }} aria-hidden="true">
+        <div className="hidden lg:grid lg:grid-cols-4" style={{ paddingRight: GUTTER }} aria-hidden="true">
           {LANES.map((l) => (
             <div key={l} className="pb-2 text-center font-mono text-xs uppercase tracking-[0.14em]" style={{ color: "var(--color-text-dim)" }}>
               {l}
@@ -113,7 +113,7 @@ export default function PipelineDiagram() {
         </div>
 
         <div className="relative" style={{ height: HEIGHT }}>
-          <div className="absolute inset-y-0 left-0 hidden md:grid md:grid-cols-4" style={{ right: GUTTER }} aria-hidden="true">
+          <div className="absolute inset-y-0 left-0 hidden lg:grid lg:grid-cols-4" style={{ right: GUTTER }} aria-hidden="true">
             {LANES.map((l, i) => (
               <div
                 key={l}
@@ -150,7 +150,7 @@ export default function PipelineDiagram() {
                         </span>
                         {s.title}
                       </span>
-                      <span className="font-mono text-xs md:hidden" style={{ color: "var(--color-text-dim)" }}>
+                      <span className="font-mono text-xs lg:hidden" style={{ color: "var(--color-text-dim)" }}>
                         {LANES[STAGE_LANE[s.id]]}
                       </span>
                     </button>
@@ -161,7 +161,7 @@ export default function PipelineDiagram() {
             {step !== null && (
               <div
                 aria-hidden="true"
-                className={`${slot} pointer-events-none top-0 md:transition-[left] md:duration-200 motion-reduce:transition-none`}
+                className={`${slot} pointer-events-none top-0 lg:transition-[left] lg:duration-200 motion-reduce:transition-none`}
                 style={{ height: NH, ["--lane" as string]: STAGE_LANE[stages[step].id] }}
               >
                 <motion.div
@@ -200,7 +200,7 @@ export default function PipelineDiagram() {
         </div>
       </div>
 
-      <section aria-label="Stage details" className="self-start md:sticky md:top-6" style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius-card)", backgroundColor: "var(--color-surface)" }}>
+      <section aria-label="Stage details" className="self-start lg:sticky lg:top-6" style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius-card)", backgroundColor: "var(--color-surface)" }}>
         <div className="space-y-3 p-4 text-sm leading-6">
           {stage && (
             <>
@@ -230,7 +230,7 @@ export default function PipelineDiagram() {
   );
 }
 
-const slot = "absolute left-0 right-0 md:left-[calc(var(--lane)*25%)] md:right-auto md:w-1/4 md:px-2";
+const slot = "absolute left-0 right-0 lg:left-[calc(var(--lane)*25%)] lg:right-auto lg:w-1/4 lg:px-2";
 
 function Head({ id, color }: { id: string; color: string }) {
   return (
@@ -251,7 +251,7 @@ function Connectors() {
   });
   return (
     <>
-      <svg className="absolute inset-0 hidden h-full w-full md:block" fill="none" aria-hidden="true">
+      <svg className="absolute inset-0 hidden h-full w-full lg:block" fill="none" aria-hidden="true">
         <defs>
           <Head id="pd-dim" color={dim} />
           <Head id="pd-acc" color={acc} />
@@ -273,7 +273,7 @@ function Connectors() {
         <line x1="100%" x2={laneEnd(STAGE_LANE.build)} y1={cy(BUILD)} y2={cy(BUILD)} stroke={acc} strokeWidth="1.5" markerEnd="url(#pd-acc)" />
         <line x1="100%" x2={laneEnd(STAGE_LANE.gate)} y1={cy(GATE)} y2={cy(GATE)} stroke={dim} strokeWidth="1.5" strokeDasharray="4 3" />
       </svg>
-      <svg className="absolute inset-0 h-full w-full md:hidden" fill="none" aria-hidden="true">
+      <svg className="absolute inset-0 h-full w-full lg:hidden" fill="none" aria-hidden="true">
         <defs>
           <Head id="pm-dim" color={dim} />
         </defs>
@@ -297,7 +297,7 @@ function GutterLoops() {
         <Head id="pg-dim" color="var(--color-text-dim)" />
       </defs>
       <line x1="70" x2="0" y1={by} y2={by} stroke={acc} strokeWidth="1.5" />
-      <line x1="8" x2="0" y1={by} y2={by} stroke={acc} strokeWidth="1.5" markerEnd="url(#pg-acc)" className="md:hidden" />
+      <line x1="8" x2="0" y1={by} y2={by} stroke={acc} strokeWidth="1.5" markerEnd="url(#pg-acc)" className="lg:hidden" />
       {loops.map((l) => {
         const { from, x } = LOOP_GEOM[l.id];
         const a = cy(idx(from));
