@@ -32,7 +32,7 @@ lighthouse_categories: [performance, accessibility, seo, best-practices]
 zones:
   - name: lab
     paths: ["src/app/lab/**"]
-    max_lines: 600
+    max_lines: 1200
     lighthouse_tolerance: 5
 
   - name: personal

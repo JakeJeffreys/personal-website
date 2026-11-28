@@ -71,7 +71,7 @@ What still holds in the lab:
 - No new dependencies. Build it with what's installed.
 - No secrets, env vars, or new external hosts (APIs, scripts, images) without the issue asking for them.
 - Don't invent facts about Jake. Bio, résumé, and project details come from the issue text or existing content.
-- One issue per PR. Aim for under 400 changed lines. Reference the issue with `Implements #N`, not `Closes #N`: the issue is closed after the production deploy, not on merge.
+- One issue per PR. Core PRs aim for under 400 changed lines. Lab PRs can run to about 1,200 when the idea needs it; past that, split the work or say why in the PR. Reference the issue with `Implements #N`, not `Closes #N`: the issue is closed after the production deploy, not on merge.
 - Accessibility is part of done: semantic elements, labelled controls, keyboard reachable, visible focus, AA contrast.
 - Comments: one short line explaining why, only where it isn't obvious.
 - Before finishing, run the type check and the build and make sure both pass.

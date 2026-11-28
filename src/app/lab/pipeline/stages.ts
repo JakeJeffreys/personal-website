@@ -53,7 +53,7 @@ export const stages: Stage[] = [
     runner: "The build agent, then Vercel for the preview deploy.",
     guardrails: [
       "The first line must be Implements #N. The issue is closed after the production deploy, not on merge.",
-      "One issue per PR, aiming under 400 changed lines.",
+      "One issue per PR, aiming under 400 changed lines for core and about 1,200 for lab.",
       "The preview link is mirrored onto the issue so I can open it from my phone.",
     ],
   },
@@ -175,7 +175,7 @@ export const loops: Loop[] = [
 ];
 
 export const zones: { name: string; rule: string }[] = [
-  { name: "Lab", rule: "Looser: up to 600 changed lines, Lighthouse may dip 5 points." },
+  { name: "Lab", rule: "Looser: up to 1,200 changed lines, Lighthouse may dip 5 points." },
   { name: "Everything else", rule: "Up to 400 lines, Lighthouse tolerance 3 points." },
   { name: "Global layout and styles", rule: "Stricter: homepage, layout, globals.css, nav and paper components. 150 lines, tolerance 2 points." },
   { name: "Résumé and about", rule: "Facts about me always get a human read. These never auto-merge." },
