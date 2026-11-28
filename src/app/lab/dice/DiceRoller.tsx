@@ -210,9 +210,9 @@ export default function DiceRoller() {
       setOdds(oddsText);
       setRolls((n) => n + 1);
       setTally((t) => {
-        const next = t ?? Array<number>(dist.length).fill(0);
+        const next = t ? [...t] : Array<number>(dist.length).fill(0);
         next[sum - lo] += 1;
-        return [...next];
+        return next;
       });
       setHistory((h) => [{ id: nextId.current++, label: labelOf(counts), values: final, total: sum }, ...h].slice(0, HISTORY));
       // Set after a beat so an identical result still changes the live region and is re-announced.

@@ -12,9 +12,8 @@ export type Situation =
 
 export const LINES: Record<Situation, string[]> = {
   rare: [
-    "A die has rolled off the card and is now under the fridge. It is not coming back.",
     "One die landed on its edge. The narrator is calling it a draw with physics.",
-    "A die bounced off the card, left the room, and is reconsidering its career.",
+    "A die has landed on its edge and still counts. The narrator will not argue with it.",
     "A die is balanced on its edge. Nobody breathe.",
   ],
   nat20: [
