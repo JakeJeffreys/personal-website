@@ -1,0 +1,39 @@
+/* Marker colors for the board; values for both themes live here, not in components. */
+.wb {
+  --wb-board: #fbfbf7;
+  --wb-edge: #d4d4cc;
+  --wb-ink: #1c1c1c;
+  --wb-muted: #52525b;
+  --wb-blue: #1d4ed8;
+  --wb-red: #b91c1c;
+  --wb-green: #15803d;
+  background-color: var(--wb-board);
+  background-image: radial-gradient(var(--wb-edge) 1px, transparent 1px);
+  background-size: 22px 22px;
+  color: var(--wb-ink);
+}
+html.dark .wb {
+  --wb-board: #17211d;
+  --wb-edge: #2c3a34;
+  --wb-ink: #f3f3ec;
+  --wb-muted: #b4bdb7;
+  --wb-blue: #86b8ff;
+  --wb-red: #ff9a90;
+  --wb-green: #86e6a6;
+}
+.wb-hand { font-family: var(--font-wb), "Comic Sans MS", cursive; }
+.wb-card { border: 2px solid var(--wb-ink); border-radius: 10px 14px 9px 13px / 13px 9px 14px 10px; background: var(--wb-board); }
+.wb-card:hover { border-color: var(--wb-blue); }
+.wb :focus-visible { outline: 3px solid var(--wb-blue); outline-offset: 3px; }
+.wb-circle {
+  display: inline-block;
+  padding: 0 0.5em;
+  border: 2px solid var(--wb-red);
+  border-radius: 52% 48% 55% 45% / 55% 50% 50% 45%;
+}
+.wb-under { text-decoration: underline wavy var(--wb-red); text-underline-offset: 4px; }
+.wb-draw { stroke-dasharray: 1; animation: wb-draw 0.6s ease-out backwards; }
+@keyframes wb-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .wb-draw { animation: none; } }
+dialog.wb { padding: 0; border: 2px solid var(--wb-ink); border-radius: 12px; }
+dialog.wb::backdrop { background: rgb(0 0 0 / 0.55); }
