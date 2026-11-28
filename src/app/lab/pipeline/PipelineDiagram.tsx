@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { example, loops, stages } from "./stages";
+import "./lanes.css";
 
 const ROW = 88;
 const TOP = 14;
 const NH = 60;
 const GUTTER = 100;
 const HEIGHT = stages.length * ROW;
-const EASE = [0.22, 1, 0.36, 1] as [number, number, number, number];
 
 const LANES = ["Me", "Agents", "GitHub Actions", "Vercel"];
 const STAGE_LANE: Record<string, number> = {
@@ -27,6 +27,15 @@ const LOOP_GEOM: Record<string, { from: string; x: number }> = {
   "review-loop": { from: "review", x: 70 },
 };
 
+// Keyframes that follow the connector: down, across the lanes, down.
+function markerPath(from: number, to: number, wide: boolean) {
+  const x = (i: number) => (wide ? `${STAGE_LANE[stages[i].id] * 100}%` : "0%");
+  const y = (i: number) => i * ROW + TOP;
+  const my = (y(from) + y(to)) / 2;
+  return { x: [x(from), x(from), x(to), x(to)], y: [y(from), my, my, y(to)] };
+}
+
+const R = 12; // loop corner radius
 const idx = (id: string) => stages.findIndex((s) => s.id === id);
 const cy = (i: number) => i * ROW + TOP + NH / 2;
 const laneMid = (l: number) => `${l * 25 + 12.5}%`;
@@ -41,6 +50,21 @@ export default function PipelineDiagram() {
   const [step, setStep] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const reduce = useReducedMotion();
+  const panel = useRef<HTMLElement>(null);
+  const prev = useRef(0);
+  const [wide, setWide] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const on = () => setWide(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+
+  useEffect(() => {
+    if (step !== null) prev.current = step;
+  }, [step]);
 
   useEffect(() => {
     if (!playing || step === null) return;
@@ -55,6 +79,8 @@ export default function PipelineDiagram() {
     setPlaying(false);
     setStep(null);
     setSel(s);
+    // On mobile the panel sits below the diagram, so bring it into view.
+    if (!wide) panel.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   };
   const toggleReplay = () => {
     if (playing) return setPlaying(false);
@@ -105,8 +131,9 @@ export default function PipelineDiagram() {
         </div>
 
         <div className="hidden lg:grid lg:grid-cols-4" style={{ paddingRight: GUTTER }} aria-hidden="true">
-          {LANES.map((l) => (
+          {LANES.map((l, i) => (
             <div key={l} className="pb-2 text-center font-mono text-xs uppercase tracking-[0.14em]" style={{ color: "var(--color-text-dim)" }}>
+              <span className="mr-2 inline-block size-2 rounded-full align-middle" style={{ backgroundColor: `var(--pl-${i})` }} />
               {l}
             </div>
           ))}
@@ -118,7 +145,7 @@ export default function PipelineDiagram() {
               <div
                 key={l}
                 style={{
-                  backgroundColor: i % 2 === 0 ? "var(--color-surface)" : "transparent",
+                  backgroundColor: `color-mix(in srgb, var(--pl-${i}) 9%, transparent)`,
                   borderLeft: i === 0 ? "1px solid var(--color-border)" : undefined,
                   borderRight: "1px solid var(--color-border)",
                 }}
@@ -141,6 +168,7 @@ export default function PipelineDiagram() {
                       style={{
                         backgroundColor: "var(--color-background)",
                         border: `1px solid ${on ? "var(--color-accent-ink)" : "var(--color-border)"}`,
+                        borderLeft: `4px solid var(--pl-${STAGE_LANE[s.id]})`,
                         outline: on ? "1px solid var(--color-accent-ink)" : undefined,
                       }}
                     >
@@ -159,19 +187,19 @@ export default function PipelineDiagram() {
               })}
             </ol>
             {step !== null && (
-              <div
+              <motion.div
                 aria-hidden="true"
-                className={`${slot} pointer-events-none top-0 lg:transition-[left] lg:duration-200 motion-reduce:transition-none`}
-                style={{ height: NH, ["--lane" as string]: STAGE_LANE[stages[step].id] }}
+                className="pointer-events-none absolute left-0 right-0 top-0 lg:right-auto lg:w-1/4 lg:px-2"
+                style={{ height: NH }}
+                initial={false}
+                animate={markerPath(prev.current, step, wide)}
+                transition={{ duration: reduce ? 0 : 0.7, ease: "easeInOut", times: [0, 0.3, 0.7, 1] }}
               >
-                <motion.div
+                <div
                   className="h-full w-full rounded-[var(--radius-card)]"
                   style={{ border: "2px dashed var(--color-text)", margin: -4, padding: 4, boxSizing: "content-box" }}
-                  initial={false}
-                  animate={{ y: step * ROW + TOP }}
-                  transition={{ duration: reduce ? 0 : 0.22, ease: EASE }}
                 />
-              </div>
+              </motion.div>
             )}
           </div>
 
@@ -200,7 +228,7 @@ export default function PipelineDiagram() {
         </div>
       </div>
 
-      <section aria-label="Stage details" className="self-start lg:sticky lg:top-6" style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius-card)", backgroundColor: "var(--color-surface)" }}>
+      <section ref={panel} aria-label="Stage details" className="scroll-mt-4 self-start lg:sticky lg:top-6" style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius-card)", backgroundColor: "var(--color-surface)" }}>
         <div className="space-y-3 p-4 text-sm leading-6">
           {stage && (
             <>
@@ -304,7 +332,7 @@ function GutterLoops() {
         const mid = (a + by) / 2;
         return (
           <g key={l.id} stroke={acc} strokeWidth="1.5" strokeLinecap="round">
-            <path d={`M0 ${a}H${x}V${by}`} />
+            <path d={`M0 ${a}H${x - R}Q${x} ${a} ${x} ${a - R}V${by + R}Q${x} ${by} ${x - R} ${by}`} />
             <text
               x={x + 11}
               y={mid}
