@@ -148,7 +148,7 @@ export const stages: Stage[] = [
   },
 ];
 
-export type Loop = { id: string; title: string; path: string; limit: string; end: string };
+export type Loop = { id: string; title: string; path: string; limit: string; tag: string; end: string };
 
 export const loops: Loop[] = [
   {
@@ -156,6 +156,7 @@ export const loops: Loop[] = [
     title: "/revise",
     path: "PR → build agent → PR",
     limit: "Whenever I comment",
+    tag: "on my comment",
     end: "I comment /revise on an agent PR with new instructions. The builder pushes follow-up commits, then CI and review run again. Only my comments count.",
   },
   {
@@ -163,6 +164,7 @@ export const loops: Loop[] = [
     title: "Review rounds",
     path: "Review agent → build agent → CI → review agent",
     limit: "Max 2 rounds, then needs-jake",
+    tag: "max 2",
     end: "Requested changes go back automatically. When the 2 rounds are used up, the PR goes to the merge gate and ends at needs-jake.",
   },
   {
@@ -170,6 +172,7 @@ export const loops: Loop[] = [
     title: "CI fix-up",
     path: "CI fails → build agent → CI",
     limit: "Max 2 attempts, then needs-jake",
+    tag: "max 2",
     end: "The failing log goes to the builder. If CI still fails after 2 attempts, the PR is labelled needs-jake.",
   },
 ];
