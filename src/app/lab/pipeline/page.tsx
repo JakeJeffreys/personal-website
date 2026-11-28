@@ -28,7 +28,11 @@ export default function PipelinePage() {
         <p className="mb-12 text-base leading-7" style={muted}>
           I file an issue from my phone. A build agent writes the change, CI gates check it, a second agent reviews it, a
           merge policy decides whether it needs me, and a production check confirms it is live. This page was built by that
-          same pipeline. Tap a stage to open it.
+          same pipeline. Tap a stage to open it. Want the numbers?{" "}
+          <Link href="/lab/pipeline-stats" className="underline underline-offset-4" style={{ color: "var(--color-accent-ink)" }}>
+            See the pipeline stats
+          </Link>
+          .
         </p>
 
         <PipelineDiagram />
