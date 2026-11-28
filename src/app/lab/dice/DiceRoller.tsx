@@ -133,7 +133,7 @@ function Die({ kind, value, rolling, edge, reduce }: { kind: Kind; value: number
 }
 
 const btn =
-  "flex h-11 w-11 items-center justify-center font-mono focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
+  "flex h-11 w-11 items-center justify-center font-mono focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-60";
 const btnStyle = {
   border: "1px solid var(--color-border)",
   borderRadius: "var(--radius-card)",
@@ -174,6 +174,8 @@ export default function DiceRoller() {
   const min = pool.length;
 
   function change(kind: Kind, delta: number) {
+    // Guarded instead of `disabled` so a focused button keeps focus at a limit.
+    if (rolling || counts[kind] + delta < 0 || pool.length + delta < 1 || pool.length + delta > MAX_DICE) return;
     setCounts((c) => ({ ...c, [kind]: c[kind] + delta }));
     // New dice, new statistics.
     setKinds([]);
@@ -248,13 +250,13 @@ export default function DiceRoller() {
           {KINDS.map((k) => (
             <li key={k} className="flex items-center gap-2">
               <span className="w-20 font-mono text-sm">{NAMES[k]}</span>
-              <button type="button" className={btn} style={btnStyle} aria-label={`Remove one ${NAMES[k]}`} disabled={rolling || counts[k] === 0 || pool.length <= 1} onClick={() => change(k, -1)}>
+              <button type="button" className={btn} style={btnStyle} aria-label={`Remove one ${NAMES[k]}`} aria-disabled={rolling || counts[k] === 0 || pool.length <= 1} onClick={() => change(k, -1)}>
                 −
               </button>
               <span className="w-5 text-center font-mono" aria-label={`${counts[k]} ${NAMES[k]}`}>
                 {counts[k]}
               </span>
-              <button type="button" className={btn} style={btnStyle} aria-label={`Add one ${NAMES[k]}`} disabled={rolling || pool.length >= MAX_DICE} onClick={() => change(k, 1)}>
+              <button type="button" className={btn} style={btnStyle} aria-label={`Add one ${NAMES[k]}`} aria-disabled={rolling || pool.length >= MAX_DICE} onClick={() => change(k, 1)}>
                 +
               </button>
             </li>
