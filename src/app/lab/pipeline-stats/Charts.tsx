@@ -1,6 +1,6 @@
 import { formatMinutes, type PrRow } from "./stats";
 
-const W = 600;
+const W = 320; // near the card width at 390px, so tick text stays about 11px
 const H = 180;
 const PAD = { l: 44, r: 8, t: 8, b: 24 };
 const axis = { stroke: "var(--color-border)", strokeWidth: 1 };

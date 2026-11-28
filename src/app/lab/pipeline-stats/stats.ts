@@ -79,6 +79,15 @@ export async function getPipelineStats(): Promise<Stats | null> {
       list<Comment>("/issues/comments?sort=created&direction=desc", 3),
     ]);
 
+    // Rows older than what the capped comment/event lists cover would show false zeros.
+    const cutoff = [
+      comments.length >= 300 ? comments[comments.length - 1]?.created_at : null,
+      events.length >= 200 ? events[events.length - 1]?.created_at : null,
+    ]
+      .filter((d): d is string => !!d)
+      .sort()
+      .pop();
+
     const commentsByNumber = new Map<number, Comment[]>();
     for (const c of comments) {
       const n = Number(c.issue_url.split("/").pop());
@@ -87,16 +96,14 @@ export async function getPipelineStats(): Promise<Stats | null> {
 
     const labeled = events.filter((e) => e.event === "labeled" && e.label && e.issue);
     const rows: PrRow[] = pulls
-      .filter((p) => p.head.ref.startsWith("agent/"))
+      .filter((p) => p.head.ref.startsWith("agent/") && (!cutoff || p.created_at >= cutoff))
       .map((p) => {
         const issue =
           Number(p.body?.match(/Implements #(\d+)/)?.[1] ?? p.head.ref.match(/^agent\/issue-(\d+)/)?.[1]) || null;
         const own = commentsByNumber.get(p.number) ?? [];
         const issueComments = issue ? (commentsByNumber.get(issue) ?? []) : [];
 
-        const autoRevisions = own.filter(
-          (c) => c.body.includes("<!-- agent-autorevise -->") && c.body.includes("🔨 Revising")
-        ).length;
+        const autoRevisions = own.filter((c) => c.body.includes("<!-- agent-autorevise -->")).length;
         const reviseComments = own.filter((c) => c.user?.type !== "Bot" && /^\s*\/revise\b/.test(c.body)).length;
         const live = [...own, ...issueComments]
           .filter((c) => c.body.includes("🚀 Live and smoke-tested on production"))
