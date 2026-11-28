@@ -128,15 +128,15 @@ export class Sim {
   }
 
   // Failed or timed-out: back on the queue after a delay, or to the DLQ.
-  private release(m: Msg, hiddenFor = 0) {
+  private release(m: Msg) {
     if (m.receives >= this.p.maxReceives) {
       this.dlq++;
       this.dlqRecent.push(m.id);
       if (this.dlqRecent.length > 24) this.dlqRecent.shift();
       return;
     }
-    // A failed message isn't deleted, so it stays hidden until its visibility timeout ends.
-    m.visibleAt = this.t + Math.max(hiddenFor, this.retryDelay(m));
+    // The consumer hands failures back (visibility 0), so only the backoff delay applies.
+    m.visibleAt = this.t + this.retryDelay(m);
     this.delayed.push(m);
   }
 
@@ -196,7 +196,7 @@ export class Sim {
           if (!s.expired) {
             if (s.doomed) {
               failed++;
-              this.release(s.msg, Math.max(0, s.deadline - this.t));
+              this.release(s.msg);
             } else {
               done++;
               this.processed++;

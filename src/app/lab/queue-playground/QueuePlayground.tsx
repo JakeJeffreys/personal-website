@@ -262,7 +262,7 @@ export default function QueuePlayground() {
               </div>
             )}
             <p className="mt-1 font-mono text-xs text-[var(--color-text-dim)]">
-              accent = new, amber = retried, red = poison
+              blue = new, amber = retried, red = poison
             </p>
           </div>
 
