@@ -128,14 +128,15 @@ export class Sim {
   }
 
   // Failed or timed-out: back on the queue after a delay, or to the DLQ.
-  private release(m: Msg) {
+  private release(m: Msg, hiddenFor = 0) {
     if (m.receives >= this.p.maxReceives) {
       this.dlq++;
       this.dlqRecent.push(m.id);
       if (this.dlqRecent.length > 24) this.dlqRecent.shift();
       return;
     }
-    m.visibleAt = this.t + this.retryDelay(m);
+    // A failed message isn't deleted, so it stays hidden until its visibility timeout ends.
+    m.visibleAt = this.t + Math.max(hiddenFor, this.retryDelay(m));
     this.delayed.push(m);
   }
 
@@ -177,8 +178,8 @@ export class Sim {
         this.lastScaleDown = this.t;
       }
     }
-    this.resize(Math.max(size, this.p.consumers));
-    if (!this.p.autoscale) this.resize(this.p.consumers);
+    const target = this.p.autoscale ? Math.max(size, this.p.consumers) : this.p.consumers;
+    this.resize(target);
 
     // Consumers
     for (let i = 0; i < this.slots.length; i++) {
@@ -195,7 +196,7 @@ export class Sim {
           if (!s.expired) {
             if (s.doomed) {
               failed++;
-              this.release(s.msg);
+              this.release(s.msg, Math.max(0, s.deadline - this.t));
             } else {
               done++;
               this.processed++;
@@ -204,7 +205,8 @@ export class Sim {
           this.slots[i] = s = null;
         }
       }
-      if (!s && this.queue.length) {
+      // Slots past the target finish their message, then retire instead of refilling.
+      if (!s && i < target && this.queue.length) {
         const msg = this.queue.shift()!;
         msg.receives++;
         this.slots[i] = {
@@ -217,6 +219,7 @@ export class Sim {
       }
     }
 
+    this.resize(target);
     this.doneTicks.push(done);
     this.failTicks.push(failed);
     if (this.doneTicks.length > 20) {
