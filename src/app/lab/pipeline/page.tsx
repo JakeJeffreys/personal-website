@@ -33,6 +33,14 @@ export default function PipelinePage() {
 
         <PipelineDiagram />
 
+        <p className="mt-6 text-sm leading-6" style={muted}>
+          Want the agent&apos;s side of it? Read its{" "}
+          <Link href="/lab/build-notes" className="underline underline-offset-4" style={{ color: "var(--color-accent-ink)" }}>
+            build notes
+          </Link>
+          .
+        </p>
+
         <section aria-labelledby="loops" className="mt-20">
           <h2 id="loops" className="mb-2 text-2xl font-semibold tracking-tight" style={heading}>
             Three loops
