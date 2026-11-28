@@ -23,9 +23,22 @@ if (shots.length) {
   out.push("", "#### Screenshots of changed pages");
   const pages = [...new Set(shots.map((f) => f.replace(/^(mobile|desktop)-/, "")))];
   for (const page of pages) {
-    out.push("", `**${page.replace(/\.png$/, "")}**`, "", "| Mobile (390px) | Desktop (1280px) |", "|---|---|");
-    const img = (name) => (shots.includes(name) ? `<img src="${imageBase}/${name}" width="300">` : "n/a");
-    out.push(`| ${img(`mobile-${page}`)} | ${img(`desktop-${page}`)} |`);
+    const label = page.replace(/\.png$/, "");
+    out.push("", `**${label}**`, "");
+    // Desktop gets the full comment width; mobile is collapsed so it doesn't squeeze desktop into a half column.
+    if (shots.includes(`desktop-${page}`)) {
+      out.push(`<img src="${imageBase}/desktop-${page}" width="100%" alt="${label} at 1280px">`);
+    }
+    if (shots.includes(`mobile-${page}`)) {
+      out.push(
+        "",
+        "<details><summary>Mobile (390px)</summary>",
+        "",
+        `<img src="${imageBase}/mobile-${page}" width="300" alt="${label} at 390px">`,
+        "",
+        "</details>",
+      );
+    }
   }
 } else {
   out.push("", "_No page changes detected, so no screenshots._");
