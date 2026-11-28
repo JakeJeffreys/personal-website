@@ -109,7 +109,7 @@ function Die({ kind, value, rolling, edge, reduce }: { kind: Kind; value: number
               borderRadius: "var(--radius-card)",
             }
       }
-      animate={rolling && !reduce ? { y: [0, -6, 0], rotate: [-14, 14, -14] } : { y: 0, rotate: 0 }}
+      animate={rolling && !reduce ? { y: [0, -6, 0] } : { y: 0 }}
       transition={rolling && !reduce ? { duration: 0.2, repeat: Infinity } : { duration: 0.2, ease: "easeOut" }}
     >
       {shape ? (
@@ -296,7 +296,7 @@ export default function DiceRoller() {
       <p className="mt-6 min-h-10 font-mono text-2xl" style={{ color: "var(--color-text)" }}>
         {shown ? `Total: ${total}` : ""}
       </p>
-      <p className="min-h-7 font-[family-name:var(--font-dice-display)] text-lg italic" style={{ color: "var(--color-text)" }}>
+      <p className="min-h-7 font-sans text-lg" style={{ color: "var(--color-text)" }}>
         {shown ? line : ""}
       </p>
       <p className="min-h-6 font-mono text-xs" style={muted}>
