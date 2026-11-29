@@ -26,13 +26,14 @@ jobs:
         github.event.sender.login == github.repository_owner) ||
        (github.event_name == 'issue_comment' &&
         !github.event.issue.pull_request &&
-        startsWith(github.event.comment.body, '/spec') &&
+        (github.event.comment.body == '/spec' || startsWith(github.event.comment.body, '/spec ')) &&
         github.event.comment.user.login == github.repository_owner))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
       group: spec-issue-${{ github.event.issue.number }}
-      cancel-in-progress: true
+      # Queue rather than cancel, so a stray comment can never kill a run halfway through.
+      cancel-in-progress: false
     permissions:
       contents: read
       issues: write
