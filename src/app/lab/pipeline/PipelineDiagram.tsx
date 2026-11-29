@@ -204,7 +204,7 @@ export default function PipelineDiagram() {
                 const on = shown.kind === "stage" && shown.id === s.id;
                 const lane = STAGE_LANE[s.id];
                 return (
-                  <li key={s.id} id={`pl-stage-${s.id}`} className={slot} style={{ top: i * ROW + TOP, height: NH, scrollMarginTop: 12, ["--lane" as string]: lane }}>
+                  <li key={s.id} id={`pl-stage-${s.id}`} className={slot} style={{ top: i * ROW + TOP, height: NH, scrollMarginTop: 80, ["--lane" as string]: lane }}>
                     <button
                       type="button"
                       aria-pressed={on}
@@ -301,6 +301,7 @@ export default function PipelineDiagram() {
         style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius-card)", backgroundColor: "var(--color-surface)" }}
       >
         <div
+          key={walking ? step : "idle"}
           tabIndex={walking ? 0 : undefined}
           aria-live={walking ? "polite" : undefined}
           className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm leading-6 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2"
