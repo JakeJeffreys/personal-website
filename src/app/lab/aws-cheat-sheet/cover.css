@@ -1,0 +1,22 @@
+:root {
+  --aws-cover-bg: #f7f7f2;
+  --aws-cover-grid: #e0e0d6;
+  --aws-cover-blue: #1f5fbf;
+  --aws-cover-orange: #d9650b;
+  --aws-cover-green: #2a8a4a;
+}
+html.dark {
+  --aws-cover-bg: #1d2024;
+  --aws-cover-grid: #2f343a;
+  --aws-cover-blue: #6aa5f5;
+  --aws-cover-orange: #f29a4a;
+  --aws-cover-green: #62c985;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aws-cover-arrow {
+    transition: transform 250ms ease-out;
+  }
+  [data-lab-tile]:is(:hover, :focus-visible) .aws-cover-arrow {
+    transform: translateX(4px);
+  }
+}

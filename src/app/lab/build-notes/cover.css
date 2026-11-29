@@ -1,0 +1,24 @@
+:root {
+  --log-cover-bg: #f3ead6;
+  --log-cover-rule: #b9a47a;
+  --log-cover-ink: #3b2f1c;
+  --log-cover-red: #a8322a;
+}
+html.dark {
+  --log-cover-bg: #221d14;
+  --log-cover-rule: #5e5238;
+  --log-cover-ink: #eadbb8;
+  --log-cover-red: #e8786e;
+}
+.log-cover-needle {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .log-cover-needle {
+    transition: transform 250ms ease-out;
+  }
+  [data-lab-tile]:is(:hover, :focus-visible) .log-cover-needle {
+    transform: rotate(30deg);
+  }
+}

@@ -18,3 +18,10 @@ export const experiments: Experiment[] = metas
   .keys()
   .map((key) => (metas(key) as { meta: Experiment }).meta)
   .sort((a, b) => b.added.localeCompare(a.added) || a.slug.localeCompare(b.slug));
+
+// Optional cover art, found the same way: src/app/lab/<slug>/cover.tsx default-exports a decorative component.
+const coverContext = (require as unknown as WebpackRequire).context("./", true, /^\.\/[^/]+\/cover\.tsx$/);
+
+export const covers: Record<string, React.ComponentType> = Object.fromEntries(
+  coverContext.keys().map((key) => [key.split("/")[1], (coverContext(key) as { default: React.ComponentType }).default])
+);

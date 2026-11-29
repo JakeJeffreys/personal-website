@@ -1,0 +1,24 @@
+:root {
+  --stats-cover-bg: #e8f1f8;
+  --stats-cover-bar: #2f7fc1;
+  --stats-cover-hot: #d1456b;
+  --stats-cover-axis: #7d97ad;
+}
+html.dark {
+  --stats-cover-bg: #12212d;
+  --stats-cover-bar: #5eaee8;
+  --stats-cover-hot: #f07a98;
+  --stats-cover-axis: #5d7a92;
+}
+.stats-cover-bar {
+  transform-box: fill-box;
+  transform-origin: bottom;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stats-cover-bar {
+    transition: transform 250ms ease-out;
+  }
+  [data-lab-tile]:is(:hover, :focus-visible) .stats-cover-bar {
+    transform: scaleY(1.15);
+  }
+}

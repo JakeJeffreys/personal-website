@@ -1,0 +1,20 @@
+:root {
+  --pipe-cover-bg: #eceaf8;
+  --pipe-cover-line: #5a4bc2;
+  --pipe-cover-node: #ffffff;
+  --pipe-cover-done: #2d9a6b;
+}
+html.dark {
+  --pipe-cover-bg: #1b1933;
+  --pipe-cover-line: #9a8df0;
+  --pipe-cover-node: #2c2850;
+  --pipe-cover-done: #55d09a;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pipe-cover-pulse {
+    transition: transform 250ms ease-out;
+  }
+  [data-lab-tile]:is(:hover, :focus-visible) .pipe-cover-pulse {
+    transform: translateX(18px);
+  }
+}
