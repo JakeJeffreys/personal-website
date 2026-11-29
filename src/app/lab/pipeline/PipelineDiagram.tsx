@@ -66,6 +66,7 @@ export default function PipelineDiagram() {
   const nextBtn = useRef<HTMLButtonElement>(null);
   const pendingFocus = useRef<"start" | "next" | null>(null);
   const walking = step !== null;
+  const panelRef = useRef<HTMLDivElement>(null);
   const paused = hover || focusIn;
 
   useEffect(() => {
@@ -89,6 +90,11 @@ export default function PipelineDiagram() {
   }, [walking]);
 
   // On mobile the panel is pinned to the bottom, so keep the current card in the visible part above it.
+  // Reset panel scroll per step without remounting, so focus and the live region survive.
+  useEffect(() => {
+    if (panelRef.current) panelRef.current.scrollTop = 0;
+  }, [step]);
+
   useEffect(() => {
     if (step === null || wide) return;
     document.getElementById(`pl-stage-${stages[step].id}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
@@ -301,7 +307,7 @@ export default function PipelineDiagram() {
         style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius-card)", backgroundColor: "var(--color-surface)" }}
       >
         <div
-          key={walking ? step : "idle"}
+          ref={panelRef}
           tabIndex={walking ? 0 : undefined}
           aria-live={walking ? "polite" : undefined}
           className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm leading-6 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2"
