@@ -15,6 +15,12 @@ export const experiments: Experiment[] = [
     added: "2026-11-28",
   },
   {
+    slug: "pipeline-stats",
+    title: "Pipeline stats",
+    blurb: "A live scoreboard for the agent pipeline, from this repo's GitHub history.",
+    added: "2026-11-28",
+  },
+  {
     slug: "aws-cheat-sheet",
     title: "AWS cheat sheet",
     blurb: "Common AWS architecture patterns sketched on a whiteboard.",

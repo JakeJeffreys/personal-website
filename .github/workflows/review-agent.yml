@@ -18,7 +18,7 @@ permissions: {}
 env:
   REVIEW_MODEL: claude-opus-5-5
   # Requested changes go straight back to the build agent this many times per PR, then to Jake.
-  MAX_AUTO_REVISIONS: 2
+  MAX_AUTO_REVISIONS: 3
 
 jobs:
   review:

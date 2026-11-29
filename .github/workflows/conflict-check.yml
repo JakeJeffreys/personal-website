@@ -1,0 +1,51 @@
+name: Conflict check
+
+# GitHub skips pull_request workflows on a PR that conflicts with main, so CI and the review agent silently never
+# run. This says so on the PR instead. It only makes API calls and never checks out PR code, which is what makes
+# pull_request_target (the one PR trigger that still fires on a conflicting PR) safe here.
+on:
+  push:
+    branches: [main]
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: conflict-check-${{ github.event.pull_request.number || 'main' }}
+      cancel-in-progress: true
+    permissions:
+      pull-requests: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Flag PRs that conflict with main
+        run: |
+          prs="${PR:-$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base main --json number --jq '.[].number')}"
+          for pr in $prs; do
+            # Mergeability is computed lazily after a push; UNKNOWN means ask again shortly.
+            for _ in 1 2 3 4 5 6; do
+              read -r state head branch < <(gh pr view "$pr" --repo "$GITHUB_REPOSITORY" \
+                --json mergeable,headRefOid,headRefName --jq '"\(.mergeable) \(.headRefOid) \(.headRefName)"')
+              [ "$state" != UNKNOWN ] && break
+              sleep 10
+            done
+            echo "#$pr $state ${head:0:7} $branch"
+            [ "$state" = CONFLICTING ] || continue
+
+            marker="<!-- merge-conflict sha=$head -->"
+            if gh api "repos/$GITHUB_REPOSITORY/issues/$pr/comments" --paginate --jq '.[].body' | grep -qF "$marker"; then
+              continue
+            fi
+            gh pr comment "$pr" --repo "$GITHUB_REPOSITORY" --body "$(printf '%s\n⚠️ This PR conflicts with main, so GitHub skips CI on it and the review agent never runs. Merge main into `%s` and resolve the conflict to get it moving.' "$marker" "$branch")"
+            # The build agent can't merge main itself, so an agent PR needs a human.
+            case "$branch" in
+              agent/*) gh api "repos/$GITHUB_REPOSITORY/issues/$pr/labels" -f "labels[]=needs-jake" > /dev/null ;;
+            esac
+          done
