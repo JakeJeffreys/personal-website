@@ -43,7 +43,8 @@ jobs:
             if gh api "repos/$GITHUB_REPOSITORY/issues/$pr/comments" --paginate --jq '.[].body' | grep -qF "$marker"; then
               continue
             fi
-            gh pr comment "$pr" --repo "$GITHUB_REPOSITORY" --body "$(printf '%s\n⚠️ This PR conflicts with main, so GitHub skips CI on it and the review agent never runs. Merge main into `%s` and resolve the conflict to get it moving.' "$marker" "$branch")"
+            msg="⚠️ This PR conflicts with main, so GitHub skips CI on it and the review agent never runs. Merge main into \`$branch\` and resolve the conflict to get it moving."
+            gh pr comment "$pr" --repo "$GITHUB_REPOSITORY" --body "$(printf '%s\n%s' "$marker" "$msg")"
             # The build agent can't merge main itself, so an agent PR needs a human.
             case "$branch" in
               agent/*) gh api "repos/$GITHUB_REPOSITORY/issues/$pr/labels" -f "labels[]=needs-jake" > /dev/null ;;
