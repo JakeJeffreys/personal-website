@@ -100,7 +100,7 @@ export default function PipelineDiagram() {
       <p className="sr-only">
         The pipeline has {stages.length} stages in order: {stages.map((s) => s.title).join(", then ")}. Each stage is a
         button that shows its trigger, what runs it, and its guardrails. Three loops return to the build agent: /revise
-        from the pull request when I comment, review rounds (max 2), and CI fix-up (max 2). The merge gate can branch
+        from the pull request when I comment, review rounds (max 3), and CI fix-up (max 2). The merge gate can branch
         off to needs-jake.
       </p>
 
