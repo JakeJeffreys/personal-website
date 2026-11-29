@@ -111,7 +111,7 @@ jobs:
             - acceptance_criteria: checkable statements the review agent can verify from the code or from screenshots
               at 390px and 1280px. One behavior each, concrete ("Tapping Roll shows two dice and their total"), no
               "nice", "clean" or "intuitive". Always include: works at 390px with no horizontal scroll; every control
-              is keyboard reachable with visible focus; motion respects reduced motion (when there is any motion);
+              is keyboard reachable with visible focus; any motion has a calm reduced-motion version;
               no new dependencies. Plain statements, without "- [ ]".
             - pages: the routes and folders affected, for example "/lab/dice (new), /lab".
             - scope: lab or core, following CLAUDE.md. A new experiment, or a change inside one, is lab.
