@@ -14,11 +14,11 @@ const HEIGHT = stages.length * ROW;
 
 const LANES = ["Me", "Agents", "GitHub Actions", "Vercel"];
 const STAGE_LANE: Record<string, number> = {
-  issue: 0, label: 2, build: 1, pr: 1, ci: 2, review: 1, gate: 2, deploy: 3, prod: 2, closed: 2,
+  issue: 0, spec: 1, label: 2, build: 1, pr: 1, ci: 2, review: 1, gate: 2, deploy: 3, prod: 2, closed: 2,
 };
 // Which real-run step (example[]) each stage belongs to in the dice roller replay.
 const STAGE_EXAMPLE: Record<string, number> = {
-  issue: 0, label: 0, build: 1, pr: 1, ci: 1, review: 1, gate: 1, deploy: 2, prod: 2, closed: 2,
+  issue: 0, spec: 0, label: 0, build: 1, pr: 1, ci: 1, review: 1, gate: 1, deploy: 2, prod: 2, closed: 2,
 };
 // Each loop returns to the build agent. x is its track in the gutter.
 const LOOP_GEOM: Record<string, { from: string; x: number }> = {

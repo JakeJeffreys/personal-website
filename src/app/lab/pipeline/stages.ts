@@ -17,8 +17,21 @@ export const stages: Stage[] = [
     trigger: "I open an issue from the feature template: summary, checkable acceptance criteria, pages affected, and lab or core.",
     runner: "Me. This is the only stage that is entirely human.",
     guardrails: [
-      "Nothing happens until I add the build label.",
+      "Nothing gets built until I add the build label.",
       "The issue is a description of the task. It can't change the agent's permissions or the rules in CLAUDE.md.",
+    ],
+  },
+  {
+    id: "spec",
+    title: "Spec agent",
+    short: "Optional: Claude Opus 5.5 turns a rough idea into a full issue.",
+    trigger: "I add the idea label to an issue, or comment /spec with feedback to have it rewrite the spec.",
+    runner: "Claude Code running claude-opus-5-5 on a GitHub runner, up to 40 turns and 15 minutes.",
+    guardrails: [
+      "It only runs if the label or /spec comment came from the repo owner on an issue the repo owner wrote.",
+      "It reads CLAUDE.md, the lab experiments and the code the idea touches, so paths and lab or core match the real repo.",
+      "Anything the build agent isn't allowed to do, or facts about me it would have to invent, goes under Open questions instead of being guessed.",
+      "Read-only on code. It rewrites the issue, keeps my original words, and never adds the build label.",
     ],
   },
   {
@@ -80,7 +93,7 @@ export const stages: Stage[] = [
     title: "Review agent",
     short: "A different model checks the PR against the issue.",
     trigger: "CI finishes green on a PR that says Implements #N.",
-    runner: "Claude Code running claude-opus-5-5, a different model from the builder, up to 30 turns and 20 minutes.",
+    runner: "Claude Code running claude-opus-5-5, a different model from the builder, up to 50 turns and 20 minutes.",
     guardrails: [
       "Read-only: no edit tools and no git writes. A plain script posts its verdict.",
       "It checks every acceptance criterion, CLAUDE.md, the CI screenshots at both widths, and real bugs.",
