@@ -36,6 +36,7 @@ Every issue says `lab` or `core`. When it's missing or unclear, treat it as **la
 1. Create `src/app/lab/<slug>/page.tsx` (kebab-case slug), with any components it needs colocated in that folder.
 2. Add `src/app/lab/<slug>/meta.ts` exporting `meta: Experiment` (slug, title, blurb, and `added` as the UTC time from `git log -1 --date=format-local:%Y-%m-%dT%H:%MZ --format=%cd`). Don't edit `experiments.ts`: it finds new experiments on its own.
 3. Export `metadata` with a title like `"<Name> — Lab — Jake Jeffreys"`.
+4. Optionally add `src/app/lab/<slug>/cover.tsx`: small decorative SVG or CSS art for the experiment's tile on /lab and the homepage. Like `meta.ts`, it's found automatically. Without one, the tile gets a generated pattern.
 
 The lab index, homepage, sitemap and smoke tests all pick experiments up from their `meta.ts`, so a lab change touches nothing outside its own `src/app/lab/<slug>/` folder. If an experiment seems to need a change elsewhere, stop and say so in the PR instead of making it.
 
@@ -56,6 +57,8 @@ Calm and precise, like a well-made developer tool's docs or dashboard. Not a hac
 ### Lab experiments get creative room
 
 The rules above are the house style for core pages and the default for lab. A lab experiment can break them on purpose when its idea calls for it: its own look, a hand or display font (from `next/font/google`, loaded only in that experiment), extra colors, texture, tilt, illustration, canvas or 3D, and bigger or longer motion. Be bold when the issue asks for it; don't force an experiment back into the house style. Say in the PR what you departed from and why.
+
+Lab art reaches core pages in one place: the cover band at the top of each experiment's tile on /lab and the homepage comes from that experiment's `cover.tsx` and may use its own colors and style. The tile frame, title, blurb and date stay in the house style.
 
 What still holds in the lab:
 - Accessibility: AA contrast, semantic elements, labelled controls, keyboard reachable, visible focus. Big motion needs a calm `useReducedMotion()` version.
