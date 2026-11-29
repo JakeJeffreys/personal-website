@@ -370,7 +370,7 @@ export default function QueuePlayground() {
                 onChange={(e) => set("backoff", e.target.value as Backoff)}
                 className="mt-1 block w-full rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-2 font-mono text-xs text-[var(--color-text)]"
               >
-                <option value="none">none (retry immediately)</option>
+                <option value="none">none (visibility timeout only)</option>
                 <option value="fixed">fixed (4 s)</option>
                 <option value="exponential">exponential with jitter</option>
               </select>

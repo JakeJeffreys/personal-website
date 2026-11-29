@@ -116,27 +116,28 @@ export class Sim {
     return inOutage ? Math.max(this.p.failRate, o.fail) : this.p.failRate;
   }
 
-  private retryDelay(m: Msg) {
+  // Like ChangeMessageVisibility: the backoff setting picks the timeout for the retry.
+  private retryTimeout(m: Msg) {
     switch (this.p.backoff) {
       case "none":
-        return 0;
+        return VISIBILITY_TIMEOUT;
       case "fixed":
-        return 4;
+        return 12;
       default:
-        return Math.min(30, 2 ** (m.receives - 1)) * (0.5 + this.rnd());
+        return Math.min(60, VISIBILITY_TIMEOUT * 2 ** (m.receives - 1)) * (0.5 + this.rnd());
     }
   }
 
-  // Failed or timed-out: back on the queue after a delay, or to the DLQ.
-  private release(m: Msg) {
+  // Failed or timed-out: back on the queue after its visibility timeout, or to the DLQ.
+  private release(m: Msg, timedOut = false) {
     if (m.receives >= this.p.maxReceives) {
       this.dlq++;
       this.dlqRecent.push(m.id);
       if (this.dlqRecent.length > 24) this.dlqRecent.shift();
       return;
     }
-    // The consumer hands failures back (visibility 0), so only the backoff delay applies.
-    m.visibleAt = this.t + this.retryDelay(m);
+    // A timed-out message already waited its timeout; a failed one waits out the retry timeout.
+    m.visibleAt = timedOut ? this.t : this.t + this.retryTimeout(m);
     this.delayed.push(m);
   }
 
@@ -190,7 +191,7 @@ export class Sim {
           // Visibility timeout hit: the message is redelivered, this work is wasted.
           s.expired = true;
           failed++;
-          this.release(s.msg);
+          this.release(s.msg, true);
         }
         if (s.left <= 0) {
           if (!s.expired) {

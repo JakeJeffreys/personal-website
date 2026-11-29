@@ -51,7 +51,7 @@ export const SCENARIOS: Scenario[] = [
     id: "storm-none",
     name: "Retry storm: no backoff",
     takeaway:
-      "During an outage, instant retries burn every attempt in seconds and healthy messages land in the DLQ.",
+      "With only the 6s visibility timeout, retries return in synchronized waves and burn every attempt during the outage.",
     params: { ...BASE, maxReceives: 5, backoff: "none", outage: OUTAGE },
   },
   {
