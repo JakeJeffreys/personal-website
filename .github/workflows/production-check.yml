@@ -42,8 +42,9 @@ jobs:
             --jq '[.[] | select(.merged_at != null)][0].number // empty')
           issue=""
           if [ -n "$pr" ]; then
+            # Only the first line counts, so a description that merely mentions the phrase can't close another issue.
             issue=$(gh pr view "$pr" --repo "$GITHUB_REPOSITORY" --json body --jq .body \
-              | grep -oiE '\bimplements[[:space:]]+#[0-9]+' | grep -oE '[0-9]+$' | head -1 || true)
+              | head -1 | grep -oiE '^implements[[:space:]]+#[0-9]+' | grep -oE '[0-9]+$' || true)
           fi
           # First parent is main before the merge, so this is exactly what the PR changed.
           routes=$(node scripts/ci/changed-routes.mjs "$SHA^1")
