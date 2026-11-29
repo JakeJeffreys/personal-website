@@ -1,10 +1,7 @@
 import { formatMinutes, type PrRow } from "./stats";
 
-const W = 320; // near the card width at 390px, so tick text stays about 11px
-const H = 180;
-const PAD = { l: 44, r: 8, t: 8, b: 24 };
-const axis = { stroke: "var(--color-border)", strokeWidth: 1 };
-const tick = { fill: "var(--color-text-muted)", fontSize: 11, fontFamily: "var(--font-mono)" };
+const mono = "font-mono text-xs";
+const muted = { color: "var(--color-text-muted)" };
 
 type Category = "clean" | "revised" | "needs-jake";
 const CATEGORIES: { key: Category; label: string; fill: string }[] = [
@@ -22,37 +19,29 @@ function weekStart(iso: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Bars of minutes from PR opened to the production smoke-test comment, oldest to newest. */
+/** Horizontal bars of minutes from PR opened to the production smoke-test comment, oldest to newest. */
 export function TimeToProdChart({ rows }: { rows: PrRow[] }) {
   const data = rows.filter((r) => r.toProdMin !== null).slice(0, 20).reverse();
-  if (data.length === 0) return <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>No PRs have reached production yet.</p>;
+  if (data.length === 0) return <p className="text-sm" style={muted}>No PRs have reached production yet.</p>;
   const max = Math.max(...data.map((r) => r.toProdMin!), 1);
-  const iw = W - PAD.l - PAD.r;
-  const ih = H - PAD.t - PAD.b;
-  const slot = iw / data.length;
-  const bw = Math.min(slot * 0.7, 28);
   const summary = `Bar chart of minutes from PR opened to live in production for the last ${data.length} PRs: ${data
     .map((r) => `#${r.pr} ${formatMinutes(r.toProdMin)}`)
     .join(", ")}.`;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary} className="h-auto w-full">
-      <line x1={PAD.l} x2={W - PAD.r} y1={PAD.t + ih} y2={PAD.t + ih} {...axis} />
-      <line x1={PAD.l} x2={PAD.l} y1={PAD.t} y2={PAD.t + ih} {...axis} />
-      <text x={PAD.l - 6} y={PAD.t + 10} textAnchor="end" {...tick}>{formatMinutes(max)}</text>
-      <text x={PAD.l - 6} y={PAD.t + ih} textAnchor="end" {...tick}>0</text>
-      {data.map((r, i) => {
-        const h = (r.toProdMin! / max) * ih;
-        const x = PAD.l + slot * i + (slot - bw) / 2;
-        return (
-          <g key={r.pr}>
-            <rect x={x} y={PAD.t + ih - h} width={bw} height={Math.max(h, 1)} fill="var(--color-accent)" rx={2} />
-            {(data.length <= 10 || i % 2 === 0) && (
-              <text x={x + bw / 2} y={H - 8} textAnchor="middle" {...tick}>#{r.pr}</text>
-            )}
-          </g>
-        );
-      })}
-    </svg>
+    <div role="img" aria-label={summary}>
+      <ul className={`${mono} space-y-1`} aria-hidden="true">
+        {data.map((r) => (
+          <li key={r.pr} className="flex items-center gap-2">
+            <span className="w-10 shrink-0 text-right" style={muted}>#{r.pr}</span>
+            {/* Value labels sit at the bar end so short bars stay readable next to the tallest. */}
+            <span className="flex min-w-0 flex-1 items-center gap-2">
+              <span className="h-3 min-w-px rounded-sm" style={{ width: `calc((100% - 4.5rem) * ${r.toProdMin! / max})`, background: "var(--color-accent)" }} />
+              <span className="shrink-0" style={{ color: "var(--color-text)" }}>{formatMinutes(r.toProdMin)}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -67,43 +56,48 @@ export function OutcomesChart({ rows }: { rows: PrRow[] }) {
     weeks.set(k, w);
   }
   const data = [...weeks.entries()].slice(-12);
-  const max = Math.max(...data.map(([, w]) => w.clean + w.revised + w["needs-jake"]), 1);
-  const iw = W - PAD.l - PAD.r;
-  const ih = H - PAD.t - PAD.b;
-  const slot = iw / data.length;
-  const bw = Math.min(slot * 0.7, 40);
+  const total = (w: Record<Category, number>) => w.clean + w.revised + w["needs-jake"];
+  const max = Math.max(...data.map(([, w]) => total(w)), 1);
+  const totals = CATEGORIES.map((c) => ({ ...c, n: data.reduce((a, [, w]) => a + w[c.key], 0) }));
   const summary = `Stacked bar chart of PRs opened per week by outcome: ${data
     .map(([k, w]) => `week of ${k}: ${w.clean} approved first try, ${w.revised} auto-revised, ${w["needs-jake"]} needs-jake`)
     .join("; ")}.`;
+  const plotH = 140;
   return (
     <>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary} className="h-auto w-full">
-        <line x1={PAD.l} x2={W - PAD.r} y1={PAD.t + ih} y2={PAD.t + ih} {...axis} />
-        <line x1={PAD.l} x2={PAD.l} y1={PAD.t} y2={PAD.t + ih} {...axis} />
-        <text x={PAD.l - 6} y={PAD.t + 10} textAnchor="end" {...tick}>{max}</text>
-        <text x={PAD.l - 6} y={PAD.t + ih} textAnchor="end" {...tick}>0</text>
-        {data.map(([k, w], i) => {
-          const x = PAD.l + slot * i + (slot - bw) / 2;
-          let y = PAD.t + ih;
-          return (
-            <g key={k}>
-              {CATEGORIES.map((c) => {
-                const h = (w[c.key] / max) * ih;
-                y -= h;
-                return h > 0 ? <rect key={c.key} x={x} y={y} width={bw} height={h} fill={c.fill} stroke="var(--color-background)" /> : null;
-              })}
-              {(data.length <= 6 || i % 2 === 0) && (
-                <text x={x + bw / 2} y={H - 8} textAnchor="middle" {...tick}>{k.slice(5)}</text>
-              )}
-            </g>
-          );
-        })}
-      </svg>
-      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs" style={{ color: "var(--color-text-muted)" }}>
-        {CATEGORIES.map((c) => (
+      <div role="img" aria-label={summary}>
+        <div aria-hidden="true" className={`${mono} flex gap-2`} style={muted}>
+          <div className="flex flex-col justify-between text-right" style={{ height: plotH }}>
+            <span>{max}</span>
+            <span>0</span>
+          </div>
+          <div className="flex min-w-0 flex-1 items-end gap-2 border-b border-l px-2" style={{ borderColor: "var(--color-border)" }}>
+            {data.map(([k, w]) => (
+              <div key={k} className="flex w-full max-w-10 flex-col items-center">
+                <span style={{ color: "var(--color-text)" }}>{total(w)}</span>
+                <div className="flex w-full flex-col-reverse" style={{ height: (total(w) / max) * (plotH - 20) }}>
+                  {CATEGORIES.map((c) =>
+                    w[c.key] > 0 ? <div key={c.key} style={{ flex: w[c.key], background: c.fill, borderTop: "1px solid var(--color-background)" }} /> : null,
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div aria-hidden="true" className={`${mono} flex gap-2`} style={muted}>
+          <span className="invisible">{max}</span>
+          <div className="flex flex-1 gap-2 px-2">
+            {data.map(([k]) => (
+              <span key={k} className="w-full max-w-10 text-center">{k.slice(5)}</span>
+            ))}
+          </div>
+        </div>
+      </div>
+      <ul className={`mt-3 flex flex-wrap gap-x-4 gap-y-1 ${mono}`} style={muted}>
+        {totals.map((c) => (
           <li key={c.key} className="flex items-center gap-1.5">
-            <svg width="10" height="10" aria-hidden="true"><rect width="10" height="10" fill={c.fill} /></svg>
-            {c.label}
+            <span className="inline-block size-2.5" style={c.n > 0 ? { background: c.fill } : { border: "1px solid var(--color-border)" }} aria-hidden="true" />
+            {c.label}: {c.n}
           </li>
         ))}
       </ul>
