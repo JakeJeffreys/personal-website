@@ -66,20 +66,20 @@ export default async function PipelineStatsPage() {
               <h2 id="headline" className="mb-4 text-2xl font-semibold tracking-tight" style={heading}>
                 Headline numbers
               </h2>
-              <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {tiles.map((t) => (
                   <Card key={t.label}>
-                    <div className="flex h-full flex-col-reverse justify-end gap-1 p-4">
+                    <dl className="flex h-full flex-col-reverse justify-end gap-1 p-4">
                       <dt className="font-mono text-xs leading-4" style={muted}>
                         {t.label}
                       </dt>
                       <dd className="font-mono text-2xl font-semibold tabular-nums" style={heading}>
                         {t.value}
                       </dd>
-                    </div>
+                    </dl>
                   </Card>
                 ))}
-              </dl>
+              </div>
               <p className="mt-3 text-xs leading-5" style={{ color: "var(--color-text-dim)" }}>
                 Approved share is of merged PRs. Other shares and the average are of all agent PRs. Auto-revisions are
                 &ldquo;🔨 Revising&rdquo; bot comments; /revise counts my own comments.
