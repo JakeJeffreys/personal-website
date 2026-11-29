@@ -119,7 +119,7 @@ jobs:
           # The action splits --allowedTools on every comma, even inside Bash(...), so rules must not contain one.
           claude_args: >-
             --model ${{ env.REVIEW_MODEL }}
-            --max-turns 30
+            --max-turns 50
             --permission-mode default
             --allowedTools "Read(/${{ runner.temp }}/ci-report/**),Read(/${{ runner.temp }}/revise/**),Bash(gh pr view ${{ steps.ctx.outputs.pr }} --json body),Bash(gh pr diff ${{ steps.ctx.outputs.pr }}),Bash(gh issue view ${{ steps.ctx.outputs.issue }} --json body),Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
             --disallowedTools "Edit,Write,NotebookEdit,Bash(git commit:*),Bash(git push:*),Bash(git add:*)"
@@ -209,3 +209,14 @@ jobs:
             fi
           fi
           gh workflow run merge-gate.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr="$PR"
+
+      # A failed review posts nothing, so without this the PR just sits blocked by the previous verdict.
+      - name: Report a failed review
+        if: failure() && steps.ctx.outputs.issue
+        env:
+          PR: ${{ steps.ctx.outputs.pr }}
+          SHA: ${{ steps.ctx.outputs.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" \
+            --body "⚠️ The review agent failed on ${SHA:0:7}, so no review was posted. [Run]($RUN_URL). Re-run it from Actions, Review agent, Run workflow, with PR number $PR."
