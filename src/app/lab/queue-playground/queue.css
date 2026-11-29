@@ -1,33 +1,126 @@
-/* Experiment-local colors, defined for both themes. */
+/* Experiment-local colors, defined for both themes. Each *-ink is the text color on its fill. */
 .qp {
+  --qp-new: #1d4ed8;
+  --qp-new-ink: #ffffff;
   --qp-retry: #b45309;
+  --qp-retry-ink: #ffffff;
   --qp-poison: #be123c;
-  --qp-ok: #15803d;
+  --qp-poison-ink: #ffffff;
+  --qp-wait: #52525b;
+  --qp-fail-line: #be123c;
+  /* One color per chart, none shared with a message state. */
+  --qp-c-depth: #0f766e;
+  --qp-c-age: #6d28d9;
+  --qp-c-throughput: #15803d;
+  --qp-c-failures: #a21caf;
+  --qp-c-dlq: #475569;
 }
 html.dark .qp {
+  --qp-new: #60a5fa;
+  --qp-new-ink: #0b1220;
   --qp-retry: #fbbf24;
+  --qp-retry-ink: #1c1203;
   --qp-poison: #fb7185;
-  --qp-ok: #4ade80;
+  --qp-poison-ink: #2a0710;
+  --qp-wait: #a1a1aa;
+  --qp-fail-line: #fb7185;
+  --qp-c-depth: #2dd4bf;
+  --qp-c-age: #a78bfa;
+  --qp-c-throughput: #4ade80;
+  --qp-c-failures: #e879f9;
+  --qp-c-dlq: #94a3b8;
 }
-.qp-dot {
-  animation: qp-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+
+/* Board layout: stacked on phones, a five-column diagram from md up. Gaps are zero so arrows meet the boxes. */
+.qp-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
-.qp-flow-h,
-.qp-flow-v {
+.qp-box {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  padding: 0.75rem;
+}
+@media (min-width: 768px) {
+  .qp-board {
+    grid-template-columns: 10.5rem 3.5rem minmax(0, 1fr) 3.5rem minmax(0, 1.1fr);
+  }
+  .qp-producers { grid-area: 1 / 1; }
+  .qp-a1 { grid-area: 1 / 2; }
+  .qp-queue { grid-area: 1 / 3; }
+  .qp-a2 { grid-area: 1 / 4; }
+  .qp-consumers { grid-area: 1 / 5; }
+  .qp-waiting { grid-area: 2 / 3; }
+  .qp-branch { grid-area: 2 / 4 / 3 / 6; }
+  .qp-dlq { grid-area: 3 / 5; }
+}
+
+/* Arrows: a 2px line with a triangular head. Main flow is solid, the failure branch dashed. */
+.qp-ln {
   position: relative;
-  overflow: hidden;
+  --c: var(--color-text-dim);
 }
-.qp-flow-h {
+.qp-ln-fail {
+  --c: var(--qp-fail-line);
+}
+.qp-ln-h {
   height: 2px;
-  background-image: linear-gradient(90deg, var(--color-text-dim) 50%, transparent 50%);
-  background-size: 12px 2px;
-  animation: qp-flow-h 800ms linear infinite;
+  width: 100%;
+  background: var(--c);
 }
-.qp-flow-v {
+.qp-ln-v {
   width: 2px;
-  background-image: linear-gradient(180deg, var(--color-text-dim) 50%, transparent 50%);
-  background-size: 2px 12px;
-  animation: qp-flow-v 800ms linear infinite;
+  height: 100%;
+  background: var(--c);
+}
+.qp-ln-dash.qp-ln-h {
+  background: linear-gradient(90deg, var(--c) 50%, transparent 50%) 0 0 / 8px 2px;
+}
+.qp-ln-dash.qp-ln-v {
+  background: linear-gradient(180deg, var(--c) 50%, transparent 50%) 0 0 / 2px 8px;
+}
+.qp-ln::after {
+  content: "";
+  position: absolute;
+  border: 5px solid transparent;
+}
+.qp-head-r::after { right: -2px; top: -4px; border-left: 7px solid var(--c); border-right: 0; }
+.qp-head-l::after { left: -2px; top: -4px; border-right: 7px solid var(--c); border-left: 0; }
+.qp-head-d::after { bottom: -2px; left: -4px; border-top: 7px solid var(--c); border-bottom: 0; }
+.qp-head-u::after { top: -2px; left: -4px; border-bottom: 7px solid var(--c); border-top: 0; }
+
+/* A message in flight from a producer to the queue. Duration and delay are set inline from the sim speed. */
+.qp-fly {
+  position: absolute;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 2px;
+  background: var(--qp-new);
+  left: calc(50% - 0.375rem);
+  animation: qp-fly-v var(--dur) linear var(--delay) both;
+}
+@media (min-width: 768px) {
+  .qp-fly {
+    left: auto;
+    top: calc(50% - 0.375rem);
+    animation-name: qp-fly-h;
+  }
+}
+@keyframes qp-fly-v {
+  from { top: -0.375rem; }
+  to { top: calc(100% - 0.375rem); }
+}
+@keyframes qp-fly-h {
+  from { left: -0.375rem; }
+  to { left: calc(100% - 0.375rem); }
+}
+
+.qp-tile {
+  animation: qp-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.qp-leaving {
+  opacity: 0.55;
 }
 @keyframes qp-in {
   from {
@@ -39,20 +132,11 @@ html.dark .qp {
     transform: none;
   }
 }
-@keyframes qp-flow-h {
-  to {
-    background-position: 12px 0;
-  }
-}
-@keyframes qp-flow-v {
-  to {
-    background-position: 0 12px;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .qp-dot,
-  .qp-flow-h,
-  .qp-flow-v {
+  .qp-fly {
+    display: none;
+  }
+  .qp-tile {
     animation: none;
   }
 }
