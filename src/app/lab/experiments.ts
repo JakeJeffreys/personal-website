@@ -9,6 +9,12 @@ export type Experiment = {
 // Newest first. Each slug has a page at src/app/lab/<slug>/page.tsx.
 export const experiments: Experiment[] = [
   {
+    slug: "queue-playground",
+    title: "Queue playground",
+    blurb: "Producers, consumers and a dead-letter queue you can poke at.",
+    added: "2026-11-28",
+  },
+  {
     slug: "pipeline-stats",
     title: "Pipeline stats",
     blurb: "A live scoreboard for the agent pipeline, from this repo's GitHub history.",
