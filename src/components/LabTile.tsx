@@ -39,9 +39,9 @@ export default function LabTile({ exp, headingLevel }: { exp: Experiment; headin
   const Heading = headingLevel;
   const Cover = covers[exp.slug];
   return (
-    <Card interactive className="h-full overflow-hidden">
+    <Card interactive className="h-full">
       <Link href={`/lab/${exp.slug}`} data-lab-tile className="flex h-full flex-col">
-        <div aria-hidden="true" className="aspect-[2/1] w-full overflow-hidden border-b border-[var(--color-border)]">
+        <div aria-hidden="true" className="aspect-[2/1] w-full overflow-hidden rounded-t-[var(--radius-card)] border-b border-[var(--color-border)]">
           {Cover ? <Cover /> : <FallbackCover slug={exp.slug} />}
         </div>
         <div className="flex flex-1 flex-col gap-3 p-6">

@@ -15,6 +15,6 @@ html.dark {
     transition: transform 250ms ease-out;
   }
   [data-lab-tile]:is(:hover, :focus-visible) .pipe-cover-pulse {
-    transform: translateX(18px);
+    transform: translateX(12px);
   }
 }
