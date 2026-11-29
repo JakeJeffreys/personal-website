@@ -32,9 +32,10 @@ env:
     what you assumed, what got caught and how you fixed it, or why you refused. Never invent events. The log so far
     is at the end of the PR description; carry the story on instead of repeating it. No headings, no em dashes.
     The workflow adds the timestamp and posts it whether or not you pushed.
+  # Agents write entries to $RUNNER_TEMP/ships-log, passed with --add-dir: an allow rule alone can't make it writable.
   # Run with bash -c from the workflow's own env, never from the checkout: revise and fix-up check out agent code.
   SHIPS_LOG_APPEND: |
-    f="$RUNNER_TEMP/ships-log-entry.md"
+    f="$RUNNER_TEMP/ships-log/entry.md"
     [ -n "$PR" ] && [ -s "$f" ] || exit 0
     body=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
     grep -q "^## Ship's log" <<< "$body" || body=$(printf "%s\n\n## Ship's log" "$body")
@@ -84,7 +85,9 @@ jobs:
         with:
           bun-version: 1.3.10
 
-      - run: bun install --frozen-lockfile
+      - run: |
+          bun install --frozen-lockfile
+          mkdir -p "$RUNNER_TEMP/ships-log"
 
       - name: Build agent
         id: agent
@@ -99,7 +102,8 @@ jobs:
             --model ${{ env.BUILD_MODEL }}
             --max-turns 60
             --permission-mode acceptEdits
-            --allowedTools "Bash(bun run lint),Bash(bun run typecheck),Bash(bun run build),Bash(bun run test),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push -u origin ${{ env.BRANCH }}),Bash(gh pr create:*),Write(/${{ runner.temp }}/ships-log-entry.md)"
+            --add-dir ${{ runner.temp }}/ships-log
+            --allowedTools "Bash(bun run lint),Bash(bun run typecheck),Bash(bun run build),Bash(bun run test),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push -u origin ${{ env.BRANCH }}),Bash(gh pr create:*),Write(/${{ runner.temp }}/ships-log/**)"
           prompt: |
             You are the build agent for jakejeffreys.dev. Implement GitHub issue #${{ github.event.issue.number }}.
 
@@ -114,12 +118,12 @@ jobs:
             2. You are on branch ${{ env.BRANCH }}, created from main. Make the change.
             3. Run `bun run lint`, `bun run typecheck`, `bun run build`, then `bun run test`. Fix your code until all four
                pass. Never delete, skip, or loosen a test or threshold.
-            4. Commit with a clear message, then push with exactly: git push -u origin ${{ env.BRANCH }}
-            5. Open the PR: gh pr create --base main --head ${{ env.BRANCH }} --title "<short title>" --body "<body>"
+            4. Write the first entry of the PR's ship's log to ${{ runner.temp }}/ships-log/entry.md with the Write tool.
+               ${{ env.SHIPS_LOG_VOICE }}
+            5. Commit with a clear message, then push with exactly: git push -u origin ${{ env.BRANCH }}
+            6. Open the PR: gh pr create --base main --head ${{ env.BRANCH }} --title "<short title>" --body "<body>"
                The body's first line is exactly `Implements #${{ github.event.issue.number }}`. Then: what changed, how
                each acceptance criterion is met, and anything you could not do. Keep it short; it's read on a phone.
-            6. Write the first entry of the PR's ship's log to ${{ runner.temp }}/ships-log-entry.md.
-               ${{ env.SHIPS_LOG_VOICE }}
 
             If the issue is ambiguous, or needs a change to a file CLAUDE.md forbids, don't guess and don't commit.
             Explain what you need in your final message.
@@ -214,6 +218,7 @@ jobs:
         id: before
         run: |
           bun install --frozen-lockfile
+          mkdir -p "$RUNNER_TEMP/ships-log"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Build agent (revise)
@@ -233,7 +238,8 @@ jobs:
             --model ${{ env.BUILD_MODEL }}
             --max-turns 40
             --permission-mode acceptEdits
-            --allowedTools "Bash(bun run lint),Bash(bun run typecheck),Bash(bun run build),Bash(bun run test),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin ${{ steps.pr.outputs.branch }}),Bash(gh pr view ${{ env.PR }} --json body),Bash(gh issue view ${{ steps.pr.outputs.issue }} --json body),Write(/${{ runner.temp }}/ships-log-entry.md)"
+            --add-dir ${{ runner.temp }}/ships-log
+            --allowedTools "Bash(bun run lint),Bash(bun run typecheck),Bash(bun run build),Bash(bun run test),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin ${{ steps.pr.outputs.branch }}),Bash(gh pr view ${{ env.PR }} --json body),Bash(gh issue view ${{ steps.pr.outputs.issue }} --json body),Write(/${{ runner.temp }}/ships-log/**)"
           prompt: |
             You are the build agent for jakejeffreys.dev. PR #${{ env.PR }} (branch ${{ steps.pr.outputs.branch }}) is yours.
 
@@ -257,9 +263,9 @@ jobs:
                Those exact commands are all you can run on GitHub; comments from other people are out of reach on purpose.
             2. Make the revision on this branch.
             3. Run `bun run lint`, `bun run typecheck`, `bun run build`, then `bun run test` until all four pass.
-            4. Commit, then push with exactly: git push origin ${{ steps.pr.outputs.branch }}
-            5. Write this run's ship's log entry to ${{ runner.temp }}/ships-log-entry.md.
+            4. Write this run's ship's log entry to ${{ runner.temp }}/ships-log/entry.md with the Write tool.
                ${{ env.SHIPS_LOG_VOICE }}
+            5. Commit, then push with exactly: git push origin ${{ steps.pr.outputs.branch }}
             Don't open a new PR. If the revision conflicts with CLAUDE.md, don't commit; explain in your final message.
 
       - name: Add the ship's log entry
@@ -346,7 +352,9 @@ jobs:
           bun-version: 1.3.10
 
       - if: steps.gate.outputs.attempt
-        run: bun install --frozen-lockfile
+        run: |
+          bun install --frozen-lockfile
+          mkdir -p "$RUNNER_TEMP/ships-log"
 
       - name: Build agent (fix CI)
         id: agent
@@ -365,7 +373,8 @@ jobs:
             --model ${{ env.BUILD_MODEL }}
             --max-turns 40
             --permission-mode acceptEdits
-            --allowedTools "Read(/${{ runner.temp }}/ci-failure.log),Bash(bun run lint),Bash(bun run typecheck),Bash(bun run build),Bash(bun run test),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin ${{ env.BRANCH }}),Bash(gh pr view ${{ steps.gate.outputs.pr }} --json body),Bash(gh issue view ${{ steps.gate.outputs.issue }} --json body),Write(/${{ runner.temp }}/ships-log-entry.md)"
+            --add-dir ${{ runner.temp }}/ships-log
+            --allowedTools "Read(/${{ runner.temp }}/ci-failure.log),Bash(bun run lint),Bash(bun run typecheck),Bash(bun run build),Bash(bun run test),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin ${{ env.BRANCH }}),Bash(gh pr view ${{ steps.gate.outputs.pr }} --json body),Bash(gh issue view ${{ steps.gate.outputs.issue }} --json body),Write(/${{ runner.temp }}/ships-log/**)"
           prompt: |
             You are the build agent for jakejeffreys.dev. CI failed on your PR #${{ steps.gate.outputs.pr }} (branch
             ${{ env.BRANCH }}). This is fix-up attempt ${{ steps.gate.outputs.attempt }} of ${{ env.MAX_FIXUPS }}.
@@ -377,9 +386,9 @@ jobs:
                (`gh issue view ${{ steps.gate.outputs.issue }} --json body`), and your change (`git diff origin/main...HEAD`).
             2. Fix the failure. Never delete, skip, or loosen a test or threshold to get green.
             3. Run `bun run lint`, `bun run typecheck`, `bun run build`, then `bun run test` until all four pass.
-            4. Commit, then push with exactly: git push origin ${{ env.BRANCH }}
-            5. Write this run's ship's log entry to ${{ runner.temp }}/ships-log-entry.md.
+            4. Write this run's ship's log entry to ${{ runner.temp }}/ships-log/entry.md with the Write tool.
                ${{ env.SHIPS_LOG_VOICE }}
+            5. Commit, then push with exactly: git push origin ${{ env.BRANCH }}
             If the failure isn't caused by this PR (a flaky external site, say), don't commit; explain in your final message.
 
       - name: Add the ship's log entry
