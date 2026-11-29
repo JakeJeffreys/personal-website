@@ -27,9 +27,10 @@ env:
   MAX_FIXUPS: 2
   SHIPS_LOG_VOICE: >-
     Write it as a ship's log. Jake is the captain, the issue is the orders, the review agent is the quartermaster,
-    CI is the harbor inspectors, production is port. Two to five short lines, dry and wry, plus a final
-    `Lesson: ...` line only when there's a real one. Log only what actually happened in this run: what was unclear,
-    what you assumed, what got caught and how you fixed it, or why you refused. Never invent events. The log so far
+    CI is the harbor inspectors, production is port. At most three lines of under 20 words each, dry and wry, plus
+    a final `Lesson: ...` line only when there's a real one. Name the one thing that mattered, not every check that
+    passed. If the run changed nothing, one line saying why. Log only what actually happened in this run: what was
+    unclear, what you assumed, what got caught and how you fixed it, or why you refused. Never invent events. The log so far
     is at the end of the PR description; carry the story on instead of repeating it. No headings, no em dashes.
     The workflow adds the timestamp and posts it whether or not you pushed.
   # Agents write entries to $RUNNER_TEMP/ships-log, passed with --add-dir: an allow rule alone can't make it writable.
