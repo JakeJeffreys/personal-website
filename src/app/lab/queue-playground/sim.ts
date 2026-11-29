@@ -4,6 +4,9 @@ export const MAX_CONSUMERS = 12;
 export const VISIBILITY_TIMEOUT = 6; // seconds a received message stays hidden
 const SAMPLE_EVERY = 5; // ticks between chart samples
 export const HISTORY = 120;
+export const PRODUCERS = 3;
+export const FLY = 0.5; // seconds a new message spends travelling from producer to queue
+export const LINGER = 0.9; // seconds a message stays drawn in the queue after a consumer takes it
 
 export type Backoff = "none" | "fixed" | "exponential";
 
@@ -45,13 +48,21 @@ export type Series = {
   dlq: number[];
 };
 
+export type Mark = { id: number; receives: number; poison: boolean };
+export type QueueTile = Mark & { leaving: boolean };
+export type Waiting = Mark & { left: number };
+
 export type Snapshot = {
   t: number;
-  queue: Msg[];
+  queue: number; // messages ready to receive (the real count; tiles lag it slightly)
+  tiles: QueueTile[];
   delayed: number;
-  slots: { busy: boolean; progress: number; retried: boolean; poison: boolean }[];
+  waiting: Waiting[];
+  emits: { id: number; producer: number; age: number }[];
+  sent: number[];
+  slots: { busy: boolean; progress: number; receives: number; poison: boolean }[];
   dlq: number;
-  dlqRecent: number[];
+  dlqRecent: Mark[];
   depth: number;
   age: number;
   throughput: number;
@@ -84,7 +95,12 @@ export class Sim {
   private delayed: Msg[] = [];
   private slots: Slot[] = [];
   private dlq = 0;
-  private dlqRecent: number[] = [];
+  private dlqRecent: Mark[] = [];
+  private sent: number[] = Array(PRODUCERS).fill(0);
+  private flying: Msg[] = [];
+  private emitLog: { id: number; producer: number; at: number }[] = [];
+  // View-only record of when each message entered and left the queue, so it can be drawn for a moment.
+  private seen = new Map<number, { id: number; receives: number; poison: boolean; enq: number; deq: number | null }>();
   private processed = 0;
   private doneTicks: number[] = [];
   private failTicks: number[] = [];
@@ -132,7 +148,7 @@ export class Sim {
   private release(m: Msg, timedOut = false) {
     if (m.receives >= this.p.maxReceives) {
       this.dlq++;
-      this.dlqRecent.push(m.id);
+      this.dlqRecent.push({ id: m.id, receives: m.receives, poison: m.poison });
       if (this.dlqRecent.length > 24) this.dlqRecent.shift();
       return;
     }
@@ -151,19 +167,41 @@ export class Sim {
     this.acc += this.rateNow() * DT;
     while (this.acc >= 1) {
       this.acc -= 1;
-      this.queue.push({
+      const m: Msg = {
         id: this.nextId++,
         born: this.t,
         receives: 0,
         poison: this.rnd() < this.p.poison,
-        visibleAt: this.t,
-      });
+        visibleAt: this.t + FLY,
+      };
+      this.flying.push(m);
+      const producer = m.id % PRODUCERS;
+      this.sent[producer]++;
+      this.emitLog.push({ id: m.id, producer, at: this.t });
+    }
+    while (this.emitLog.length && this.emitLog[0].at < this.t - FLY) this.emitLog.shift();
+
+    // Messages land in the queue once their flight from the producer ends
+    if (this.flying.length) {
+      const still: Msg[] = [];
+      for (const m of this.flying) {
+        if (m.visibleAt <= this.t) {
+          this.queue.push(m);
+          this.enqueued(m);
+        } else still.push(m);
+      }
+      this.flying = still;
     }
 
     // Delayed messages become visible again
     if (this.delayed.length) {
       const still: Msg[] = [];
-      for (const m of this.delayed) (m.visibleAt <= this.t ? this.queue : still).push(m);
+      for (const m of this.delayed) {
+        if (m.visibleAt <= this.t) {
+          this.queue.push(m);
+          this.enqueued(m);
+        } else still.push(m);
+      }
       this.delayed = still;
     }
 
@@ -209,6 +247,8 @@ export class Sim {
       // Slots past the target finish their message, then retire instead of refilling.
       if (!s && i < target && this.queue.length) {
         const msg = this.queue.shift()!;
+        const entry = this.seen.get(msg.id);
+        if (entry) entry.deq = this.t;
         msg.receives++;
         this.slots[i] = {
           msg,
@@ -228,6 +268,23 @@ export class Sim {
       this.failTicks.shift();
     }
     if (this.tick % SAMPLE_EVERY === 0) this.sample();
+  }
+
+  private enqueued(m: Msg) {
+    this.seen.delete(m.id); // re-insert so the map stays in queue order
+    this.seen.set(m.id, { id: m.id, receives: m.receives, poison: m.poison, enq: this.t, deq: null });
+  }
+
+  private tiles(): QueueTile[] {
+    const out: QueueTile[] = [];
+    for (const [id, e] of this.seen) {
+      const start = e.enq;
+      const end = e.deq === null ? Infinity : Math.max(e.deq, start) + LINGER;
+      if (this.t > end + 1) this.seen.delete(id);
+      else if (this.t >= start && this.t < end)
+        out.push({ id, receives: e.receives, poison: e.poison, leaving: e.deq !== null });
+    }
+    return out.slice(0, 48);
   }
 
   private ageNow() {
@@ -257,12 +314,20 @@ export class Sim {
   snapshot(): Snapshot {
     return {
       t: this.t,
-      queue: this.queue.slice(0, 80),
+      queue: this.queue.length,
+      tiles: this.tiles(),
       delayed: this.delayed.length,
+      waiting: this.delayed
+        .slice()
+        .sort((a, b) => a.visibleAt - b.visibleAt)
+        .slice(0, 60)
+        .map((m) => ({ id: m.id, receives: m.receives, poison: m.poison, left: Math.max(0, m.visibleAt - this.t) })),
+      emits: this.emitLog.map((e) => ({ id: e.id, producer: e.producer, age: this.t - e.at })),
+      sent: this.sent.slice(),
       slots: this.slots.map((s) => ({
         busy: !!s,
         progress: s ? 1 - Math.max(0, s.left) / this.p.procTime : 0,
-        retried: !!s && s.msg.receives > 1,
+        receives: s ? s.msg.receives : 0,
         poison: !!s && s.msg.poison,
       })),
       dlq: this.dlq,

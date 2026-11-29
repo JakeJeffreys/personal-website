@@ -18,13 +18,16 @@ export type Scenario = {
   params: Params;
 };
 
-const OUTAGE = { at: 8, dur: 20, fail: 0.9 };
+const OUTAGE = { at: 8, dur: 18, fail: 1 };
+// Plenty of consumers, so a backlog doesn't blur the effect of the retry delays.
+const STORM = { ...BASE, consumers: 10, maxReceives: 3 };
 
 export const SCENARIOS: Scenario[] = [
   {
     id: "steady",
     name: "Steady state",
-    takeaway: "When consumers keep up with producers, the queue stays near empty and age stays low.",
+    takeaway:
+      "When consumers keep up, each message is picked up almost as soon as it arrives (tiles linger about a second so you can follow them). Depth stays near zero and age stays low.",
     params: { ...BASE },
   },
   {
@@ -51,14 +54,14 @@ export const SCENARIOS: Scenario[] = [
     id: "storm-none",
     name: "Retry storm: no backoff",
     takeaway:
-      "With only the 6s visibility timeout, retries return every ~7s in synchronized waves, so messages use up their 3 receives inside the outage and land in the DLQ.",
-    params: { ...BASE, maxReceives: 3, backoff: "none", outage: OUTAGE },
+      "Every failure comes back after the same 6 s, so a message that first arrives early in the outage burns all 3 receives before it ends. Watch the dead-letter count climb.",
+    params: { ...STORM, backoff: "none", outage: OUTAGE },
   },
   {
     id: "storm-jitter",
     name: "Retry storm: jitter",
     takeaway:
-      "Same outage, but exponential backoff with jitter spreads retries out and pushes later attempts past it.",
-    params: { ...BASE, maxReceives: 3, backoff: "exponential", outage: OUTAGE },
+      "Same outage, but each retry waits longer than the last, at a random length. Third attempts mostly land after the outage, so far fewer messages are dead-lettered.",
+    params: { ...STORM, backoff: "exponential", outage: OUTAGE },
   },
 ];

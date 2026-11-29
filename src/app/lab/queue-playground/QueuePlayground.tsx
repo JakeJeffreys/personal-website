@@ -1,11 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useReducedMotion } from "framer-motion";
 import { Card, Label } from "@/components/ui";
+import { cn } from "@/lib/utils";
 import Chart from "./Chart";
 import { SCENARIOS, type Scenario } from "./scenarios";
-import { DT, MAX_CONSUMERS, Sim, type Backoff, type Params, type Snapshot } from "./sim";
+import {
+  DT,
+  FLY,
+  MAX_CONSUMERS,
+  PRODUCERS,
+  Sim,
+  type Backoff,
+  type Mark,
+  type Params,
+  type Snapshot,
+  type Waiting,
+} from "./sim";
 import "./queue.css";
 
 const SPEEDS = [0.5, 1, 2, 4];
@@ -54,13 +66,61 @@ function Slider({
 const btn =
   "rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 font-mono text-xs text-[var(--color-text)] transition-colors hover:border-[var(--color-accent-ink)] aria-pressed:border-[var(--color-accent-ink)] aria-pressed:bg-[var(--color-surface-2)]";
 
-function Dot({ tone, animate }: { tone: "msg" | "retry" | "poison"; animate: boolean }) {
-  const bg =
-    tone === "poison" ? "var(--qp-poison)" : tone === "retry" ? "var(--qp-retry)" : "var(--color-accent)";
+type Kind = "new" | "retry" | "poison";
+
+// The sim only reveals a poison message once it has failed, so a first try always reads as new.
+const kindOf = (receivesBefore: number, poison: boolean): Kind =>
+  receivesBefore === 0 ? "new" : poison ? "poison" : "retry";
+
+const FILL: Record<Kind, { bg: string; ink: string }> = {
+  new: { bg: "var(--qp-new)", ink: "var(--qp-new-ink)" },
+  retry: { bg: "var(--qp-retry)", ink: "var(--qp-retry-ink)" },
+  poison: { bg: "var(--qp-poison)", ink: "var(--qp-poison-ink)" },
+};
+
+/** One message: square = new, circle = retry (number is the try it is on next), diamond = poison. */
+function MarkTile({ mark, tone, leaving, animate }: { mark: Mark; tone?: Kind; leaving?: boolean; animate: boolean }) {
+  const kind = tone ?? kindOf(mark.receives, mark.poison);
+  const f = FILL[kind];
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={cn("h-6 w-6 shrink-0", animate && "qp-tile", leaving && "qp-leaving")}
+      aria-hidden="true"
+    >
+      {kind === "new" && <rect x="1" y="1" width="22" height="22" rx="4" fill={f.bg} />}
+      {kind === "retry" && <circle cx="12" cy="12" r="11" fill={f.bg} />}
+      {kind === "poison" && <polygon points="12,0.5 23.5,12 12,23.5 0.5,12" fill={f.bg} />}
+      {kind !== "new" && (
+        <text x="12" y="16.5" textAnchor="middle" fontSize="13" fontWeight="700" fill={f.ink} className="font-mono">
+          {kind === "poison" ? "!" : mark.receives + 1}
+        </text>
+      )}
+    </svg>
+  );
+}
+
+function WaitTile({ w }: { w: Waiting }) {
+  return (
+    <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-[4px] border border-dashed border-[var(--qp-wait)] px-1 font-mono text-xs text-[var(--qp-wait)]">
+      {Math.ceil(w.left)}s
+    </span>
+  );
+}
+
+function LegendMark({ kind }: { kind: Kind | "wait" }) {
+  if (kind === "wait")
+    return <span className="inline-block h-4 w-4 rounded-[3px] border border-dashed border-[var(--qp-wait)]" />;
+  const f = FILL[kind];
   return (
     <span
-      className={animate ? "qp-dot block h-3 w-3 rounded-[2px]" : "block h-3 w-3 rounded-[2px]"}
-      style={{ background: bg }}
+      className={cn(
+        "inline-block h-4 w-4",
+        kind === "new" && "rounded-[3px]",
+        kind === "retry" && "rounded-full",
+        kind === "poison" && "rotate-45 scale-75 rounded-[2px]"
+      )}
+      style={{ background: f.bg }}
     />
   );
 }
@@ -91,6 +151,23 @@ function Stat({
         <Chart data={data} color={color} />
       </div>
     </Card>
+  );
+}
+
+// The delay is fixed at mount: changing animation-delay mid-flight makes the dot jump ahead.
+function FlyDot({ age, speed, playing }: { age: number; speed: number; playing: boolean }) {
+  const [delay] = useState(() => -age / speed);
+  return (
+    <span
+      className="qp-fly"
+      style={
+        {
+          "--dur": `${FLY / speed}s`,
+          "--delay": `${delay}s`,
+          animationPlayState: playing ? "running" : "paused",
+        } as CSSProperties
+      }
+    />
   );
 }
 
@@ -145,7 +222,7 @@ export default function QueuePlayground() {
     const write = () => {
       const s = snapRef.current;
       setSummary(
-        `At ${Math.round(s.t)} seconds: ${s.depth} messages waiting, oldest ${s.age.toFixed(1)} seconds old, ` +
+        `At ${Math.round(s.t)} seconds: ${s.queue} messages ready, ${s.delayed} waiting to retry, oldest ${s.age.toFixed(1)} seconds old, ` +
           `${s.slots.filter((x) => x.busy).length} of ${s.slots.length} consumers busy, ` +
           `${s.throughput.toFixed(1)} processed per second, ${s.failures.toFixed(1)} failures per second, ` +
           `${s.dlq} in the dead-letter queue.`
@@ -182,8 +259,8 @@ export default function QueuePlayground() {
 
   const s = snap;
   const busy = s.slots.filter((x) => x.busy).length;
-  const dots = useMemo(() => s.queue.slice(0, 60), [s.queue]);
-  const fillPct = Math.min(100, (s.depth / 60) * 100);
+  const waitingMore = s.delayed - s.waiting.length;
+  const tileMore = s.queue - s.tiles.filter((t) => !t.leaving).length; // only shown once the tile cap is hit
 
   return (
     <div className="qp space-y-6">
@@ -217,105 +294,194 @@ export default function QueuePlayground() {
 
       {/* Board */}
       <Card className="p-4">
-        <div className="flex flex-col items-stretch gap-3 md:flex-row md:items-start">
-          <div className="md:w-24">
-            <Label>producers</Label>
-            <div className="mt-2 flex gap-1.5 md:flex-col" aria-hidden="true">
-              {[0, 1, 2].map((i) => (
-                <span
-                  key={i}
-                  className="h-6 w-6 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-2)]"
-                />
+        <div className="qp-board" aria-hidden="true">
+          <div className="qp-box qp-producers">
+            <Label>
+              <span className="whitespace-nowrap">producers · {params.rate}/s</span>
+            </Label>
+            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2 md:flex-col">
+              {Array.from({ length: PRODUCERS }, (_, i) => {
+                const lit = s.emits.some((e) => e.producer === i && e.age < 0.25);
+                return (
+                  <li key={i} className="flex items-center gap-2 whitespace-nowrap font-mono text-xs text-[var(--color-text-muted)]">
+                    <span
+                      className={cn(
+                        "h-4 w-4 shrink-0 rounded-full border border-[var(--color-border)]",
+                        lit ? "bg-[var(--qp-new)]" : "bg-[var(--color-surface-2)]"
+                      )}
+                    />
+                    <span>
+                      P{i + 1} · <span className="text-[var(--color-text)]">{s.sent[i]}</span> sent
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          <div className="qp-a1 relative flex h-8 items-center justify-center md:h-auto">
+            <div className="qp-ln qp-ln-v qp-head-d md:hidden" />
+            <div className="qp-ln qp-ln-h qp-head-r hidden md:block" />
+            {!reduced &&
+              s.emits.map((e) => (
+                <FlyDot key={e.id} age={e.age} speed={speed} playing={playing} />
               ))}
+          </div>
+
+          <div className="qp-box qp-queue min-w-0">
+            <Label>
+              queue · {s.queue} ready
+            </Label>
+            <div className="mt-2 flex min-h-[2rem] flex-wrap content-start gap-1">
+              {s.tiles.map((m) => (
+                <MarkTile key={m.id} mark={m} leaving={m.leaving} animate={!reduced} />
+              ))}
+              {s.tiles.length >= 48 && tileMore > 0 && (
+                <span className="self-center font-mono text-xs text-[var(--color-text-muted)]">+{tileMore}</span>
+              )}
+              {s.tiles.length === 0 && (
+                <span className="self-center font-mono text-xs text-[var(--color-text-muted)]">empty</span>
+              )}
             </div>
-            <p className="mt-2 font-mono text-xs text-[var(--color-text-muted)]">{params.rate}/s</p>
           </div>
 
-          <Arrow reduced={reduced} />
-
-          <div className="min-w-0 flex-1">
-            <Label>queue · {s.depth - s.delayed} ready · {s.delayed} waiting to retry</Label>
-            {reduced ? (
-              <div
-                className="mt-2 h-4 overflow-hidden rounded-[2px] border border-[var(--color-border)]"
-                aria-hidden="true"
-              >
-                <div className="h-full" style={{ width: `${fillPct}%`, background: "var(--color-accent)" }} />
-              </div>
-            ) : (
-              <div
-                className="mt-2 flex min-h-[3.5rem] flex-wrap content-start gap-1 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-background)] p-2"
-                aria-hidden="true"
-              >
-                {dots.map((m) => (
-                  <Dot
-                    key={m.id}
-                    animate
-                    tone={m.poison && m.receives > 0 ? "poison" : m.receives > 0 ? "retry" : "msg"}
-                  />
-                ))}
-                {s.depth - s.delayed > dots.length && (
-                  <span className="font-mono text-xs text-[var(--color-text-muted)]">
-                    +{s.depth - s.delayed - dots.length}
-                  </span>
-                )}
-              </div>
-            )}
-            <p className="mt-1 font-mono text-xs text-[var(--color-text-dim)]">
-              blue = new, amber = retried, red = poison
-            </p>
+          <div className="qp-a2 flex h-8 items-center justify-center md:h-auto">
+            <div className="qp-ln qp-ln-v qp-head-d md:hidden" />
+            <div className="qp-ln qp-ln-h qp-head-r hidden md:block" />
           </div>
 
-          <Arrow reduced={reduced} />
-
-          <div className="min-w-0 flex-1">
+          <div className="qp-box qp-consumers min-w-0">
             <Label>
               consumers · {busy}/{s.slots.length} busy
             </Label>
-            <div className="mt-2 grid grid-cols-4 gap-1.5 sm:grid-cols-6" aria-hidden="true">
-              {s.slots.map((c, i) => (
-                <div
-                  key={i}
-                  className="relative h-8 overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-background)]"
-                >
-                  {c.busy && (
-                    <div
-                      className="absolute inset-y-0 left-0"
-                      style={{
-                        width: `${c.progress * 100}%`,
-                        background: c.poison
-                          ? "var(--qp-poison)"
-                          : c.retried
-                            ? "var(--qp-retry)"
-                            : "var(--color-accent)",
-                        opacity: 0.55,
-                      }}
-                    />
-                  )}
-                </div>
-              ))}
+            <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-1.5">
+              {s.slots.map((c, i) => {
+                const kind = kindOf(c.receives - 1, c.poison);
+                const f = FILL[kind];
+                return (
+                  <div
+                    key={i}
+                    className="relative flex h-9 items-center gap-1.5 overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface-2)] px-1.5 font-mono text-xs text-[var(--color-text-muted)]"
+                    style={c.busy ? { background: f.bg, color: f.ink, borderColor: f.bg } : undefined}
+                  >
+                    {c.busy ? (
+                      <>
+                        <span
+                          className={cn(
+                            "inline-block h-3 w-3 shrink-0",
+                            kind === "new" && "rounded-[2px]",
+                            kind === "retry" && "rounded-full",
+                            kind === "poison" && "rotate-45 scale-90 rounded-[1px]"
+                          )}
+                          style={{ background: f.ink }}
+                        />
+                        <span>try {c.receives}</span>
+                        <span
+                          className="absolute bottom-0 left-0 h-[3px]"
+                          style={{ width: `${c.progress * 100}%`, background: f.ink }}
+                        />
+                      </>
+                    ) : (
+                      "idle"
+                    )}
+                  </div>
+                );
+              })}
             </div>
-            <p className="mt-1 font-mono text-xs text-[var(--color-text-dim)]">
+            <p className="mt-2 font-mono text-xs text-[var(--color-text-muted)]">
               max {MAX_CONSUMERS} with autoscaling
             </p>
           </div>
 
-          <Arrow reduced={reduced} />
-
-          <div className="md:w-28">
-            <Label tone="muted">dead-letter queue</Label>
-            <div
-              className="mt-2 flex min-h-[3.5rem] flex-wrap content-start gap-1 rounded-[var(--radius-card)] border border-dashed border-[var(--qp-poison)] p-2"
-              aria-hidden="true"
-            >
-              {!reduced &&
-                s.dlqRecent.map((id) => (
-                  <span key={id} className="block h-3 w-3 rounded-[2px]" style={{ background: "var(--qp-poison)" }} />
-                ))}
+          {/* Phones: two separate failure branches out of the consumers, side by side. */}
+          <div className="grid h-12 grid-cols-2 gap-2 md:hidden">
+            <div className="flex items-center justify-center gap-2 font-mono text-xs text-[var(--qp-fail-line)]">
+              <div className="qp-ln qp-ln-v qp-ln-fail qp-ln-dash qp-head-d h-full" />
+              <span>fails</span>
             </div>
-            <p className="mt-1 font-mono text-sm text-[var(--color-text)]">{s.dlq}</p>
+            <div className="flex items-center justify-center gap-2 font-mono text-xs text-[var(--qp-fail-line)]">
+              <div className="qp-ln qp-ln-v qp-ln-fail qp-ln-dash qp-head-d h-full" />
+              <span>max tries</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 md:contents">
+          <div className="qp-waiting flex flex-col">
+            <div className="hidden h-6 justify-center md:flex">
+              <div className="qp-ln qp-ln-v qp-ln-dash qp-head-u" />
+            </div>
+            <div className="qp-box flex-1 border-dashed md:mb-6">
+              <Label>waiting to retry · {s.delayed}</Label>
+              <div className="mt-2 flex min-h-[2rem] flex-wrap content-start gap-1">
+                {s.waiting.map((w) => (
+                  <WaitTile key={w.id} w={w} />
+                ))}
+                {waitingMore > 0 && (
+                  <span className="self-center font-mono text-xs text-[var(--color-text-muted)]">+{waitingMore}</span>
+                )}
+                {s.delayed === 0 && (
+                  <span className="self-center font-mono text-xs text-[var(--color-text-muted)]">none</span>
+                )}
+              </div>
+              <p className="mt-2 font-mono text-xs text-[var(--color-text-muted)]">
+                number = seconds until it returns to the queue
+              </p>
+              <p className="mt-1 font-mono text-xs text-[var(--color-text-muted)] md:hidden">↑ then back to the queue</p>
+            </div>
+          </div>
+
+          {/* Failure branch: desktop elbow from the consumers down to waiting (left) and the DLQ (down). */}
+          <div className="qp-branch relative hidden md:block">
+            <div
+              className="qp-ln qp-ln-h qp-ln-fail qp-ln-dash qp-head-l absolute left-0 top-1/2"
+              style={{ width: "calc(3.5rem + (100% - 3.5rem) / 2)" }}
+            />
+            <div
+              className="qp-ln qp-ln-v qp-ln-fail qp-ln-dash qp-head-d absolute top-0"
+              style={{ left: "calc(3.5rem + (100% - 3.5rem) / 2 - 1px)", height: "100%" }}
+            />
+            <span className="absolute left-2 top-[calc(50%-1.5rem)] font-mono text-xs text-[var(--qp-fail-line)]">
+              fails
+            </span>
+            <span className="absolute top-[calc(50%+0.5rem)] font-mono text-xs text-[var(--qp-fail-line)]" style={{ left: "calc(3.5rem + (100% - 3.5rem) / 2 + 0.5rem)" }}>
+              max receives hit
+            </span>
+          </div>
+          <div className="qp-box qp-dlq min-w-0 border-dashed border-[var(--qp-fail-line)]">
+            <Label tone="muted">
+              <span className="md:whitespace-nowrap">dead-letter queue · {s.dlq}</span>
+            </Label>
+            <div className="mt-2 flex min-h-[2rem] flex-wrap content-start gap-1">
+              {s.dlqRecent.map((m) => (
+                <MarkTile
+                  key={m.id}
+                  mark={{ ...m, receives: m.receives - 1 }}
+                  tone={m.poison ? "poison" : "retry"}
+                  animate={!reduced}
+                />
+              ))}
+              {s.dlq === 0 && (
+                <span className="self-center font-mono text-xs text-[var(--color-text-muted)]">none</span>
+              )}
+            </div>
+          </div>
           </div>
         </div>
+
+        <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-[var(--color-border)] pt-3 font-mono text-xs text-[var(--color-text-muted)]">
+          <li className="flex items-center gap-2">
+            <LegendMark kind="new" /> new
+          </li>
+          <li className="flex items-center gap-2">
+            <LegendMark kind="retry" /> retry (number = which try)
+          </li>
+          <li className="flex items-center gap-2">
+            <LegendMark kind="poison" /> poison (failed again)
+          </li>
+          <li className="flex items-center gap-2">
+            <LegendMark kind="wait" /> waiting to retry
+          </li>
+        </ul>
       </Card>
 
       {/* Transport */}
@@ -340,11 +506,11 @@ export default function QueuePlayground() {
 
       {/* Readouts */}
       <section aria-label="Live readouts" className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3">
-        <Stat label="queue depth" value={String(s.depth)} unit=" msgs" data={s.series.depth} color="var(--color-accent)" />
-        <Stat label="oldest message" value={s.age.toFixed(1)} unit=" s" data={s.series.age} color="var(--qp-retry)" />
-        <Stat label="throughput" value={s.throughput.toFixed(1)} unit=" /s" data={s.series.throughput} color="var(--qp-ok)" />
-        <Stat label="failures" value={s.failures.toFixed(1)} unit=" /s" data={s.series.failures} color="var(--qp-poison)" />
-        <Stat label="dead-lettered" value={String(s.dlq)} unit=" msgs" data={s.series.dlq} color="var(--qp-poison)" />
+        <Stat label="queue depth" value={String(s.depth)} unit=" msgs" data={s.series.depth} color="var(--qp-c-depth)" />
+        <Stat label="oldest message" value={s.age.toFixed(1)} unit=" s" data={s.series.age} color="var(--qp-c-age)" />
+        <Stat label="throughput" value={s.throughput.toFixed(1)} unit=" /s" data={s.series.throughput} color="var(--qp-c-throughput)" />
+        <Stat label="failures" value={s.failures.toFixed(1)} unit=" /s" data={s.series.failures} color="var(--qp-c-failures)" />
+        <Stat label="dead-lettered" value={String(s.dlq)} unit=" msgs" data={s.series.dlq} color="var(--qp-c-dlq)" />
       </section>
       <p className="sr-only" aria-live="polite" role="status">
         {summary}
@@ -403,18 +569,10 @@ export default function QueuePlayground() {
         </dl>
         <p className="mt-3 text-xs text-[var(--color-text-dim)]">
           A simplified teaching model, not a benchmark. Runs on a fixed {DT * 1000} ms timestep with a seeded
-          random generator, so each scenario plays the same way every time.
+          random generator, so each scenario plays the same way every time. Message tiles linger on the board for
+          about a second so you can follow them; the numbers and charts come straight from the simulation.
         </p>
       </Card>
-    </div>
-  );
-}
-
-function Arrow({ reduced }: { reduced: boolean }) {
-  return (
-    <div className="flex items-center justify-center self-stretch md:w-8 md:pt-8" aria-hidden="true">
-      <div className={reduced ? "h-6 w-0.5 bg-[var(--color-border)] md:h-0.5 md:w-8" : "qp-flow-v h-6 md:hidden"} />
-      {!reduced && <div className="qp-flow-h hidden w-8 md:block" />}
     </div>
   );
 }
