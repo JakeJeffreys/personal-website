@@ -38,6 +38,14 @@ export default function PipelinePage() {
 
         <PipelineDiagram />
 
+        <p className="mt-6 max-w-3xl text-sm leading-6" style={muted}>
+          Want the agent&apos;s side of it? Read its{" "}
+          <Link href="/lab/build-notes" className="underline underline-offset-4" style={{ color: "var(--color-accent-ink)" }}>
+            ship&apos;s log
+          </Link>
+          .
+        </p>
+
         <section aria-labelledby="zones" className="mt-16 max-w-3xl">
           <h2 id="zones" className="mb-2 text-2xl font-semibold tracking-tight" style={heading}>
             What the merge gate checks
