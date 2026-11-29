@@ -32,7 +32,7 @@ export default function FeaturedLab() {
                       {exp.blurb}
                     </p>
                     <time dateTime={exp.added}>
-                      <Label tone="dim">{exp.added}</Label>
+                      <Label tone="dim">{exp.added.slice(0, 10)}</Label>
                     </time>
                   </Link>
                 </Card>
