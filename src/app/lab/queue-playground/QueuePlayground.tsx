@@ -154,6 +154,23 @@ function Stat({
   );
 }
 
+// The delay is fixed at mount: changing animation-delay mid-flight makes the dot jump ahead.
+function FlyDot({ age, speed, playing }: { age: number; speed: number; playing: boolean }) {
+  const [delay] = useState(() => -age / speed);
+  return (
+    <span
+      className="qp-fly"
+      style={
+        {
+          "--dur": `${FLY / speed}s`,
+          "--delay": `${delay}s`,
+          animationPlayState: playing ? "running" : "paused",
+        } as CSSProperties
+      }
+    />
+  );
+}
+
 export default function QueuePlayground() {
   const reduced = !!useReducedMotion();
   const [params, setParams] = useState<Params>(SCENARIOS[0].params);
@@ -307,17 +324,7 @@ export default function QueuePlayground() {
             <div className="qp-ln qp-ln-h qp-head-r hidden md:block" />
             {!reduced &&
               s.emits.map((e) => (
-                <span
-                  key={e.id}
-                  className="qp-fly"
-                  style={
-                    {
-                      "--dur": `${FLY / speed}s`,
-                      "--delay": `${-e.age / speed}s`,
-                      animationPlayState: playing ? "running" : "paused",
-                    } as CSSProperties
-                  }
-                />
+                <FlyDot key={e.id} age={e.age} speed={speed} playing={playing} />
               ))}
           </div>
 
@@ -386,10 +393,19 @@ export default function QueuePlayground() {
             </p>
           </div>
 
-          <div className="flex h-10 flex-col items-center justify-center md:hidden">
-            <div className="qp-ln qp-ln-v qp-ln-fail qp-ln-dash qp-head-d h-full" />
+          {/* Phones: two separate failure branches out of the consumers, side by side. */}
+          <div className="grid h-12 grid-cols-2 gap-2 md:hidden">
+            <div className="flex items-center justify-center gap-2 font-mono text-xs text-[var(--qp-fail-line)]">
+              <div className="qp-ln qp-ln-v qp-ln-fail qp-ln-dash qp-head-d h-full" />
+              <span>fails</span>
+            </div>
+            <div className="flex items-center justify-center gap-2 font-mono text-xs text-[var(--qp-fail-line)]">
+              <div className="qp-ln qp-ln-v qp-ln-fail qp-ln-dash qp-head-d h-full" />
+              <span>max tries</span>
+            </div>
           </div>
 
+          <div className="grid grid-cols-2 gap-2 md:contents">
           <div className="qp-waiting flex flex-col">
             <div className="hidden h-6 justify-center md:flex">
               <div className="qp-ln qp-ln-v qp-ln-dash qp-head-u" />
@@ -410,6 +426,7 @@ export default function QueuePlayground() {
               <p className="mt-2 font-mono text-xs text-[var(--color-text-muted)]">
                 number = seconds until it returns to the queue
               </p>
+              <p className="mt-1 font-mono text-xs text-[var(--color-text-muted)] md:hidden">↑ then back to the queue</p>
             </div>
           </div>
 
@@ -430,13 +447,9 @@ export default function QueuePlayground() {
               max receives hit
             </span>
           </div>
-          <div className="flex h-10 flex-col items-center justify-center md:hidden">
-            <div className="qp-ln qp-ln-v qp-ln-fail qp-ln-dash qp-head-d h-full" />
-          </div>
-
           <div className="qp-box qp-dlq min-w-0 border-dashed border-[var(--qp-fail-line)]">
             <Label tone="muted">
-              <span className="whitespace-nowrap">dead-letter queue · {s.dlq}</span>
+              <span className="md:whitespace-nowrap">dead-letter queue · {s.dlq}</span>
             </Label>
             <div className="mt-2 flex min-h-[2rem] flex-wrap content-start gap-1">
               {s.dlqRecent.map((m) => (
@@ -451,6 +464,7 @@ export default function QueuePlayground() {
                 <span className="self-center font-mono text-xs text-[var(--color-text-muted)]">none</span>
               )}
             </div>
+          </div>
           </div>
         </div>
 

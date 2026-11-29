@@ -97,6 +97,7 @@ export class Sim {
   private dlq = 0;
   private dlqRecent: Mark[] = [];
   private sent: number[] = Array(PRODUCERS).fill(0);
+  private flying: Msg[] = [];
   private emitLog: { id: number; producer: number; at: number }[] = [];
   // View-only record of when each message entered and left the queue, so it can be drawn for a moment.
   private seen = new Map<number, { id: number; receives: number; poison: boolean; enq: number; deq: number | null }>();
@@ -171,15 +172,26 @@ export class Sim {
         born: this.t,
         receives: 0,
         poison: this.rnd() < this.p.poison,
-        visibleAt: this.t,
+        visibleAt: this.t + FLY,
       };
-      this.queue.push(m);
-      this.enqueued(m);
+      this.flying.push(m);
       const producer = m.id % PRODUCERS;
       this.sent[producer]++;
       this.emitLog.push({ id: m.id, producer, at: this.t });
     }
     while (this.emitLog.length && this.emitLog[0].at < this.t - FLY) this.emitLog.shift();
+
+    // Messages land in the queue once their flight from the producer ends
+    if (this.flying.length) {
+      const still: Msg[] = [];
+      for (const m of this.flying) {
+        if (m.visibleAt <= this.t) {
+          this.queue.push(m);
+          this.enqueued(m);
+        } else still.push(m);
+      }
+      this.flying = still;
+    }
 
     // Delayed messages become visible again
     if (this.delayed.length) {
@@ -266,8 +278,7 @@ export class Sim {
   private tiles(): QueueTile[] {
     const out: QueueTile[] = [];
     for (const [id, e] of this.seen) {
-      // New messages only appear once their trip from the producer is done.
-      const start = e.enq + (e.receives === 0 ? FLY : 0);
+      const start = e.enq;
       const end = e.deq === null ? Infinity : Math.max(e.deq, start) + LINGER;
       if (this.t > end + 1) this.seen.delete(id);
       else if (this.t >= start && this.t < end)
