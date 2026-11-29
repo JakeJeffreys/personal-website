@@ -1,5 +1,5 @@
 name: Feature request
-description: Something for the build agent to make. Add the `build` label when it's ready.
+description: Something for the build agent to make. Add the `build` label when it's ready. Only have a rough idea? Write a sentence or two and add the `idea` label instead, and the spec agent fills in the rest.
 title: "[feature] "
 body:
   - type: textarea
