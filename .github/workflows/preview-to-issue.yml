@@ -30,7 +30,7 @@ jobs:
           prs=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[] | select(.state == "open") | .number')
           for pr in $prs; do
             issues=$(gh pr view "$pr" --repo "$REPO" --json body --jq '.body' \
-              | grep -oiE '\b(implements|refs)[[:space:]]+#[0-9]+' | grep -oE '[0-9]+$' | sort -u || true)
+              | grep -oiE '^(implements|refs)[[:space:]]+#[0-9]+' | grep -oE '[0-9]+$' | sort -u || true)
             for issue in $issues; do
               marker="<!-- preview-url pr-$pr -->"
               body=$(printf '%s\n🔍 Preview for #%s is ready: %s\n\n<sub>Updated for %s. Vercel previews require a Vercel login.</sub>\n' \

@@ -16,14 +16,14 @@ bun run test         # Playwright smoke tests at 390px and 1280px against `next 
 bun run screenshots  # full-page shots into screenshots/; SCREENSHOT_ROUTES=/lab,/lab/x limits them
 ```
 
-CI (`.github/workflows/ci.yml`) runs all of the above plus Lighthouse (`lighthouserc.json`: perf ≥ 80, a11y ≥ 95, SEO ≥ 95) and a broken-link check, then posts scores and screenshots of changed pages as a PR comment. New pages are covered by the smoke tests automatically once they're in `tests/routes.ts` or the lab registry.
+CI (`.github/workflows/ci.yml`) runs all of the above plus Lighthouse (`lighthouserc.json`: perf ≥ 80, a11y ≥ 95, SEO ≥ 95) and a broken-link check, then posts scores and screenshots of changed pages as a PR comment. New pages are covered by the smoke tests automatically once they're in `tests/routes.ts` or have a lab `meta.ts`.
 
 ## Structure
 
 - `src/app/page.tsx`: homepage, a stack of sections from `src/components/sections/`
 - `src/app/layout.tsx`: root layout, fonts, metadata, theme and command palette providers
 - `src/app/globals.css`: theme tokens (`--theme-*` mapped to `--color-*` in `@theme`) and global styles
-- `src/app/lab/`: experiments. `experiments.ts` is the registry; each experiment is `src/app/lab/<slug>/page.tsx`
+- `src/app/lab/`: experiments. Each is `src/app/lab/<slug>/page.tsx` plus a `meta.ts`; `experiments.ts` collects every `meta.ts` into the registry
 - `src/components/ui/`: design primitives (`Card`, `SectionHeading`, `Label`)
 - `src/content/resume.ts`: jobs and skills data
 - `src/lib/`: GitHub API helpers, photo feed, icons, `cn()`
@@ -34,10 +34,10 @@ Every issue says `lab` or `core`. When it's missing or unclear, treat it as **la
 
 **Lab** work lives entirely under `src/app/lab/<slug>/`:
 1. Create `src/app/lab/<slug>/page.tsx` (kebab-case slug), with any components it needs colocated in that folder.
-2. Add an entry to `src/app/lab/experiments.ts`, newest first.
+2. Add `src/app/lab/<slug>/meta.ts` exporting `meta: Experiment` (slug, title, blurb, and `added` as the UTC time from `git log -1 --date=format-local:%Y-%m-%dT%H:%MZ --format=%cd`). Don't edit `experiments.ts`: it finds new experiments on its own.
 3. Export `metadata` with a title like `"<Name> — Lab — Jake Jeffreys"`.
 
-The sitemap picks experiments up from the registry, so a lab change touches nothing outside `src/app/lab/`. If an experiment seems to need a change elsewhere, stop and say so in the PR instead of making it.
+The lab index, homepage, sitemap and smoke tests all pick experiments up from their `meta.ts`, so a lab change touches nothing outside its own `src/app/lab/<slug>/` folder. If an experiment seems to need a change elsewhere, stop and say so in the PR instead of making it.
 
 **Core** is everything else: homepage sections, résumé/about content, nav, global layout and styles. Keep core diffs as small as the issue allows.
 

@@ -42,6 +42,20 @@ env:
     entry=$(head -c 1200 "$f" | sed -E 's/^#+ *//')
     printf "%s\n\n**%s · %s**\n%s\n" "$body" "$(date -u '+%d %b %H:%M UTC')" "$LABEL" "$entry" \
       | gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --body-file -
+  PR_DESCRIPTION_NOTE: >-
+    If this run makes the PR description inaccurate, or a review finding says it is, also write a full replacement
+    to that same folder as pr-description.md: what changed, how each acceptance criterion is met, any lab departures,
+    and caveats. Leave out the Implements line and the Ship's log; the workflow keeps both. Skip it when the
+    description is still accurate.
+  # Same rules as SHIPS_LOG_APPEND. The Implements line decides which issue the review checks, so the agent never sets it.
+  PR_BODY_REPLACE: |
+    f="$RUNNER_TEMP/ships-log/pr-description.md"
+    [ -n "$PR" ] && [ -n "$ISSUE" ] && [ -s "$f" ] || exit 0
+    body=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
+    log=$(sed -n "/^## Ship's log/,\$p" <<< "$body")
+    top=$(head -c 6000 "$f" | sed "/^## Ship's log/,\$d" | grep -v -i -E '^implements[[:space:]]+#[0-9]+')
+    printf "Implements #%s\n\n%s\n\n%s\n" "$ISSUE" "$top" "$log" \
+      | gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --body-file -
 
 jobs:
   build:
@@ -142,7 +156,7 @@ jobs:
           pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
           if [ -n "$pr" ]; then
             body=$(gh pr view "$pr" --json body --jq .body)
-            if ! grep -q "Implements #$ISSUE" <<< "$body"; then
+            if [ "$(head -1 <<< "$body" | tr -d '\r')" != "Implements #$ISSUE" ]; then
               gh pr edit "$pr" --body "$(printf 'Implements #%s\n\n%s' "$ISSUE" "$body")"
             fi
             gh issue comment "$ISSUE" --body "✅ Opened #$pr. CI and the preview will report on it. Comment \`/revise <instructions>\` on the PR to redirect."
@@ -184,7 +198,7 @@ jobs:
             exit 1
           fi
           issue=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json body --jq .body \
-            | grep -oiE '\bimplements[[:space:]]+#[0-9]+' | grep -oE '[0-9]+$' | head -1 || true)
+            | head -1 | grep -oiE '^implements[[:space:]]+#[0-9]+' | grep -oE '[0-9]+$' || true)
           # The review agent's latest verdict on this exact commit, if any (older reviews describe older code).
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews?per_page=100" \
             --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"sha=$head\")))] | last | .body // \"\"" \
@@ -265,8 +279,15 @@ jobs:
             3. Run `bun run lint`, `bun run typecheck`, `bun run build`, then `bun run test` until all four pass.
             4. Write this run's ship's log entry to ${{ runner.temp }}/ships-log/entry.md with the Write tool.
                ${{ env.SHIPS_LOG_VOICE }}
+               ${{ env.PR_DESCRIPTION_NOTE }}
             5. Commit, then push with exactly: git push origin ${{ steps.pr.outputs.branch }}
             Don't open a new PR. If the revision conflicts with CLAUDE.md, don't commit; explain in your final message.
+
+      - name: Update the PR description
+        if: always()
+        env:
+          ISSUE: ${{ steps.pr.outputs.issue }}
+        run: bash -c "$PR_BODY_REPLACE"
 
       - name: Add the ship's log entry
         if: always()
@@ -325,7 +346,7 @@ jobs:
           attempts=$(gh api "repos/$GITHUB_REPOSITORY/issues/$pr/comments" --paginate \
             --jq '[.[] | select(.body | startswith("<!-- agent-fixup -->"))] | length')
           issue=$(gh pr view "$pr" --repo "$GITHUB_REPOSITORY" --json body --jq .body \
-            | grep -oiE '\bimplements[[:space:]]+#[0-9]+' | grep -oE '[0-9]+$' | head -1 || true)
+            | head -1 | grep -oiE '^implements[[:space:]]+#[0-9]+' | grep -oE '[0-9]+$' || true)
           echo "pr=$pr" >> "$GITHUB_OUTPUT"
           echo "issue=${issue:-0}" >> "$GITHUB_OUTPUT"
           if [ "$attempts" -ge "$MAX_FIXUPS" ]; then
@@ -388,8 +409,16 @@ jobs:
             3. Run `bun run lint`, `bun run typecheck`, `bun run build`, then `bun run test` until all four pass.
             4. Write this run's ship's log entry to ${{ runner.temp }}/ships-log/entry.md with the Write tool.
                ${{ env.SHIPS_LOG_VOICE }}
+               ${{ env.PR_DESCRIPTION_NOTE }}
             5. Commit, then push with exactly: git push origin ${{ env.BRANCH }}
             If the failure isn't caused by this PR (a flaky external site, say), don't commit; explain in your final message.
+
+      - name: Update the PR description
+        if: always() && steps.gate.outputs.attempt
+        env:
+          PR: ${{ steps.gate.outputs.pr }}
+          ISSUE: ${{ steps.gate.outputs.issue }}
+        run: bash -c "$PR_BODY_REPLACE"
 
       - name: Add the ship's log entry
         if: always() && steps.gate.outputs.attempt
