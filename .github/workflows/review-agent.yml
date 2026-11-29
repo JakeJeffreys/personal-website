@@ -199,7 +199,9 @@ jobs:
           PR: ${{ steps.ctx.outputs.pr }}
           VERDICT: ${{ steps.post.outputs.verdict }}
         run: |
-          if [ "$VERDICT" = request_changes ]; then
+          # The build agent only revises its own agent/* branches; anything else goes straight to the gate.
+          branch=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefName --jq .headRefName)
+          if [ "$VERDICT" = request_changes ] && [[ "$branch" == agent/* ]]; then
             done=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
               --jq '[.[] | select(.body | startswith("<!-- agent-autorevise -->"))] | length')
             if [ "$done" -lt "$MAX_AUTO_REVISIONS" ]; then
