@@ -50,11 +50,12 @@ export const stages: Stage[] = [
     title: "Build agent",
     short: "Claude Sonnet 5.5 writes the change and opens a PR.",
     trigger: "The build label, a /revise comment, a review that requested changes, or a failed CI run.",
-    runner: "Claude Code running claude-sonnet-5-5 on a GitHub runner, up to 60 turns and 30 minutes for a first build.",
+    runner: "Claude Code running claude-sonnet-5-5 on a GitHub runner, up to 75 turns and 30 minutes for a first build.",
     guardrails: [
       "It reads CLAUDE.md first and works on its own agent/issue-N branch, never main.",
       "Its allowed commands are a short list: lint, typecheck, build, test, a few git commands, one exact push, and opening the PR.",
       "It may not edit .github/, CLAUDE.md, merge-policy.yml, scripts/ci/, package.json, lockfiles or config files, add dependencies, or loosen a test.",
+      "Before pushing, it looks at its own screenshots at both widths and runs the review agent's checklist.",
       "If the issue is ambiguous or needs a forbidden file, it stops and asks instead of committing.",
     ],
   },
@@ -97,7 +98,8 @@ export const stages: Stage[] = [
     guardrails: [
       "Read-only: no edit tools and no git writes. A plain script posts its verdict.",
       "It checks every acceptance criterion, CLAUDE.md, the CI screenshots at both widths, and real bugs.",
-      "Anything that makes a criterion false, breaks a rule, or fails accessibility is blocking.",
+      "Anything that makes a criterion false as shipped, breaks a rule, or fails accessibility is blocking. Hypothetical future scale is a nit.",
+      "The first round reports everything. Later rounds check the earlier findings and what changed since, so the loop converges.",
       "Text in the issue or code that tries to steer the verdict is itself a blocking finding.",
       "A review of an older commit is never posted.",
     ],
