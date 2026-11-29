@@ -33,27 +33,40 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.deployment.sha }}
-          fetch-depth: 2
+          fetch-depth: 0
 
-      - name: Find the merged PR, its issue, and its pages
+      - name: Find the merged PRs, their issues, and their pages
         id: ctx
         run: |
-          pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" \
-            --jq '[.[] | select(.merged_at != null)][0].number // empty')
-          issue=""
-          if [ -n "$pr" ]; then
+          # When merges land close together Vercel deploys only the newest commit, so one deploy can ship several
+          # PRs. Cover everything since the last successful production deploy that this commit builds on.
+          prev=""
+          while IFS=: read -r id sha; do
+            git merge-base --is-ancestor "$sha" "$SHA" 2>/dev/null || continue
+            ok=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq '[.[] | select(.state == "success")] | length')
+            if [ "$ok" -gt 0 ]; then prev=$sha; break; fi
+          done < <(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=Production&per_page=30" \
+            --jq ".[] | select(.sha != \"$SHA\") | \"\(.id):\(.sha)\"")
+          base=${prev:-$SHA^1}
+
+          prs="" issues=""
+          for c in $(git rev-list --first-parent "$base..$SHA"); do
+            pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$c/pulls" \
+              --jq '[.[] | select(.merged_at != null)][0].number // empty')
+            [ -n "$pr" ] || continue
             # Only the first line counts, so a description that merely mentions the phrase can't close another issue.
             issue=$(gh pr view "$pr" --repo "$GITHUB_REPOSITORY" --json body --jq .body \
               | head -1 | grep -oiE '^implements[[:space:]]+#[0-9]+' | grep -oE '[0-9]+$' || true)
-          fi
-          # First parent is main before the merge, so this is exactly what the PR changed.
-          routes=$(node scripts/ci/changed-routes.mjs "$SHA^1")
+            prs="$prs $pr"
+            issues="$issues ${issue:--}"
+          done
+          routes=$(node scripts/ci/changed-routes.mjs "$base")
           {
-            echo "pr=$pr"
-            echo "issue=$issue"
+            echo "prs=${prs# }"
+            echo "issues=${issues# }"
             echo "routes=${routes:-/}"
           } >> "$GITHUB_OUTPUT"
-          echo "PR: ${pr:-none}, issue: ${issue:-none}, pages: ${routes:-/}"
+          echo "Since ${base:0:7}: PRs ${prs:-none}, issues ${issues:-none}, pages: ${routes:-/}"
 
       - name: Wait for the pages to be served
         env:
@@ -84,23 +97,30 @@ jobs:
         if: always()
         env:
           STATUS: ${{ job.status }}
-          PR: ${{ steps.ctx.outputs.pr }}
-          ISSUE: ${{ steps.ctx.outputs.issue }}
+          PRS: ${{ steps.ctx.outputs.prs }}
+          ISSUES: ${{ steps.ctx.outputs.issues }}
           ROUTES: ${{ steps.ctx.outputs.routes }}
         run: |
           links=$(tr ',' '\n' <<< "$ROUTES" | grep . | sed "s|.*|- $SITE&|")
-          if [ "$STATUS" = success ]; then
-            [ -n "$PR" ] && gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "🚀 Live and smoke-tested on production. [Run]($RUN_URL)"
-            if [ -n "$ISSUE" ] && [ "$(gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json state --jq .state)" = OPEN ]; then
-              gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" \
-                --body "$(printf '🚀 Shipped in #%s and smoke-tested on production:\n\n%s' "$PR" "$links")"
-              gh issue close "$ISSUE" --repo "$GITHUB_REPOSITORY" --reason completed
+          read -ra prs <<< "$PRS"
+          read -ra issues <<< "$ISSUES"
+          for i in "${!prs[@]}"; do
+            pr=${prs[$i]}
+            issue=${issues[$i]}
+            [ "$issue" = - ] && issue=""
+            if [ "$STATUS" = success ]; then
+              gh pr comment "$pr" --repo "$GITHUB_REPOSITORY" --body "🚀 Live and smoke-tested on production. [Run]($RUN_URL)"
+              if [ -n "$issue" ] && [ "$(gh issue view "$issue" --repo "$GITHUB_REPOSITORY" --json state --jq .state)" = OPEN ]; then
+                gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" \
+                  --body "$(printf '🚀 Shipped in #%s and smoke-tested on production:\n\n%s' "$pr" "$links")"
+                gh issue close "$issue" --repo "$GITHUB_REPOSITORY" --reason completed
+              fi
+            else
+              rollback="\`gh workflow run rollback.yml -f pr=$pr\`"
+              body=$(printf '🛑 Production check failed for %s. [Run](%s)\n\nRoll back: Vercel Instant Rollback is fastest. To revert on main too: %s' "${SHA:0:7}" "$RUN_URL" "$rollback")
+              printf '%s\n' "$pr" "$issue" | grep . | while read -r n; do
+                gh api "repos/$GITHUB_REPOSITORY/issues/$n/labels" -f "labels[]=needs-jake" > /dev/null
+                gh api "repos/$GITHUB_REPOSITORY/issues/$n/comments" -f body="$body" > /dev/null
+              done
             fi
-          else
-            rollback="\`gh workflow run rollback.yml -f pr=${PR:-<pr>}\`"
-            body=$(printf '🛑 Production check failed for %s. [Run](%s)\n\nRoll back: Vercel Instant Rollback is fastest. To revert on main too: %s' "${SHA:0:7}" "$RUN_URL" "$rollback")
-            printf '%s\n' "$PR" "$ISSUE" | grep . | while read -r n; do
-              gh api "repos/$GITHUB_REPOSITORY/issues/$n/labels" -f "labels[]=needs-jake" > /dev/null
-              gh api "repos/$GITHUB_REPOSITORY/issues/$n/comments" -f body="$body" > /dev/null
-            done
-          fi
+          done
