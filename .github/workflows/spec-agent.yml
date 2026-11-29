@@ -39,7 +39,6 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       ISSUE: ${{ github.event.issue.number }}
-      SPEC_DIR: ${{ runner.temp }}/spec
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,6 +50,7 @@ jobs:
           COMMENT_ID: ${{ github.event.comment.id }}
           COMMENT_BODY: ${{ github.event.comment.body }}
         run: |
+          SPEC_DIR="$RUNNER_TEMP/spec"
           mkdir -p "$SPEC_DIR"
           if [ -n "$COMMENT_ID" ]; then
             gh api -X POST "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID/reactions" -f content=eyes > /dev/null
@@ -131,6 +131,7 @@ jobs:
         env:
           RESULT: ${{ steps.agent.outputs.structured_output }}
         run: |
+          SPEC_DIR="$RUNNER_TEMP/spec"
           now=$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE" --jq '.body // ""')
           if [ "$now" != "$(cat "$SPEC_DIR/body.md")" ]; then
             gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" \
