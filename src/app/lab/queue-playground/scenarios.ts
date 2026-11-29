@@ -51,14 +51,14 @@ export const SCENARIOS: Scenario[] = [
     id: "storm-none",
     name: "Retry storm: no backoff",
     takeaway:
-      "With only the 6s visibility timeout, retries return in synchronized waves and burn every attempt during the outage.",
-    params: { ...BASE, maxReceives: 5, backoff: "none", outage: OUTAGE },
+      "With only the 6s visibility timeout, retries return every ~7s in synchronized waves, so messages use up their 3 receives inside the outage and land in the DLQ.",
+    params: { ...BASE, maxReceives: 3, backoff: "none", outage: OUTAGE },
   },
   {
     id: "storm-jitter",
     name: "Retry storm: jitter",
     takeaway:
-      "Same outage, but exponential backoff with jitter spreads retries out, so most messages outlast it.",
-    params: { ...BASE, maxReceives: 5, backoff: "exponential", outage: OUTAGE },
+      "Same outage, but exponential backoff with jitter spreads retries out and pushes later attempts past it.",
+    params: { ...BASE, maxReceives: 3, backoff: "exponential", outage: OUTAGE },
   },
 ];

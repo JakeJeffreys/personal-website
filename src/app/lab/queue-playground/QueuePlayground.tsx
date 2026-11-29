@@ -371,7 +371,7 @@ export default function QueuePlayground() {
                 className="mt-1 block w-full rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-2 font-mono text-xs text-[var(--color-text)]"
               >
                 <option value="none">none (visibility timeout only)</option>
-                <option value="fixed">fixed (4 s)</option>
+                <option value="fixed">fixed (12 s)</option>
                 <option value="exponential">exponential with jitter</option>
               </select>
             </label>
@@ -393,7 +393,7 @@ export default function QueuePlayground() {
         <Label>Terms, mapped to SQS</Label>
         <dl className="mt-2 grid gap-x-6 gap-y-1 text-sm text-[var(--color-text-muted)] sm:grid-cols-[auto_1fr]">
           <dt className="font-mono text-xs text-[var(--color-text)]">visibility timeout</dt>
-          <dd>How long a received message stays hidden (fixed at 6 s here). If it isn&apos;t finished in time, it reappears. SQS: VisibilityTimeout.</dd>
+          <dd>How long a received message stays hidden (6 s by default; the retry backoff setting changes it for retries). If it isn&apos;t finished in time, it reappears. SQS: VisibilityTimeout.</dd>
           <dt className="font-mono text-xs text-[var(--color-text)]">max receives</dt>
           <dd>Deliveries allowed before a message is moved aside. SQS: maxReceiveCount.</dd>
           <dt className="font-mono text-xs text-[var(--color-text)]">dead-letter queue</dt>
