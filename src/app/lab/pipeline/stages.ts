@@ -90,7 +90,7 @@ export const stages: Stage[] = [
     ],
     extra: {
       heading: "If it requests changes",
-      items: ["The findings go straight back to the build agent, at most 2 rounds per PR. After that the PR goes to the merge gate and needs-jake."],
+      items: ["The findings go straight back to the build agent, at most 3 rounds per PR. After that the PR goes to the merge gate and needs-jake."],
     },
   },
   {
@@ -163,9 +163,9 @@ export const loops: Loop[] = [
     id: "review-loop",
     title: "Review rounds",
     path: "Review agent → build agent → CI → review agent",
-    limit: "Max 2 rounds, then needs-jake",
-    tag: "max 2",
-    end: "Requested changes go back automatically. When the 2 rounds are used up, the PR goes to the merge gate and ends at needs-jake.",
+    limit: "Max 3 rounds, then needs-jake",
+    tag: "max 3",
+    end: "Requested changes go back automatically. When the 3 rounds are used up, the PR goes to the merge gate and ends at needs-jake.",
   },
   {
     id: "ci-loop",
