@@ -156,7 +156,7 @@ jobs:
           pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
           if [ -n "$pr" ]; then
             body=$(gh pr view "$pr" --json body --jq .body)
-            if ! grep -q "Implements #$ISSUE" <<< "$body"; then
+            if [ "$(head -1 <<< "$body" | tr -d '\r')" != "Implements #$ISSUE" ]; then
               gh pr edit "$pr" --body "$(printf 'Implements #%s\n\n%s' "$ISSUE" "$body")"
             fi
             gh issue comment "$ISSUE" --body "✅ Opened #$pr. CI and the preview will report on it. Comment \`/revise <instructions>\` on the PR to redirect."
@@ -198,7 +198,7 @@ jobs:
             exit 1
           fi
           issue=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json body --jq .body \
-            | grep -oiE '\bimplements[[:space:]]+#[0-9]+' | grep -oE '[0-9]+$' | head -1 || true)
+            | head -1 | grep -oiE '^implements[[:space:]]+#[0-9]+' | grep -oE '[0-9]+$' || true)
           # The review agent's latest verdict on this exact commit, if any (older reviews describe older code).
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews?per_page=100" \
             --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"sha=$head\")))] | last | .body // \"\"" \
@@ -346,7 +346,7 @@ jobs:
           attempts=$(gh api "repos/$GITHUB_REPOSITORY/issues/$pr/comments" --paginate \
             --jq '[.[] | select(.body | startswith("<!-- agent-fixup -->"))] | length')
           issue=$(gh pr view "$pr" --repo "$GITHUB_REPOSITORY" --json body --jq .body \
-            | grep -oiE '\bimplements[[:space:]]+#[0-9]+' | grep -oE '[0-9]+$' | head -1 || true)
+            | head -1 | grep -oiE '^implements[[:space:]]+#[0-9]+' | grep -oE '[0-9]+$' || true)
           echo "pr=$pr" >> "$GITHUB_OUTPUT"
           echo "issue=${issue:-0}" >> "$GITHUB_OUTPUT"
           if [ "$attempts" -ge "$MAX_FIXUPS" ]; then

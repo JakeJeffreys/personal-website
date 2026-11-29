@@ -65,8 +65,9 @@ jobs:
             echo "No open PR at this commit, or no green CI run for it. Skipping."
             exit 0
           fi
+          # Only the first line counts, so a description that merely mentions the phrase can't pick the criteria.
           issue=$(gh pr view "$pr" --repo "$GITHUB_REPOSITORY" --json body --jq .body \
-            | grep -oiE '\bimplements[[:space:]]+#[0-9]+' | grep -oE '[0-9]+$' | head -1 || true)
+            | head -1 | grep -oiE '^implements[[:space:]]+#[0-9]+' | grep -oE '[0-9]+$' || true)
           if [ -z "$issue" ]; then
             echo "PR #$pr doesn't say 'Implements #N', so there are no acceptance criteria to review against. Skipping."
             exit 0
