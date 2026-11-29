@@ -115,8 +115,9 @@ export default async function BuildNotesPage() {
                       </a>
                     </p>
                     <p className="mt-3 font-mono text-xs leading-5" style={muted}>
-                      Outcome: {n.autoRevisions} auto-revision{n.autoRevisions === 1 ? "" : "s"} · {n.revises} /revise ·{" "}
-                      {n.needsJake ? "hit needs-jake" : "did not hit needs-jake"}
+                      {n.outcomeKnown
+                        ? `Outcome: ${n.autoRevisions} auto-revision${n.autoRevisions === 1 ? "" : "s"} · ${n.revises} /revise · ${n.needsJake ? "hit needs-jake" : "did not hit needs-jake"}`
+                        : `Outcome: unknown (too old for the history fetched)${n.needsJake ? " · hit needs-jake" : ""}`}
                     </p>
                     <ol className="mt-4 grid gap-4">
                       {n.entries.map((e, i) => (
@@ -129,7 +130,7 @@ export default async function BuildNotesPage() {
                             </p>
                           )}
                           {e.lines.map((l, j) =>
-                            /^lesson:/i.test(l) ? (
+                            /^[-*\s]*lesson:/i.test(l) ? (
                               <p
                                 key={j}
                                 className="break-words border-l-2 pl-3 underline decoration-2 underline-offset-4"

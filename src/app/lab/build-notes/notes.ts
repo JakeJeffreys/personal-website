@@ -14,19 +14,23 @@ export type Note = {
   autoRevisions: number;
   revises: number;
   needsJake: boolean;
+  /** False when the PR predates the comment/event history fetched, so the counts can't be trusted. */
+  outcomeKnown: boolean;
 };
 
 type Pull = {
   number: number;
   html_url: string;
+  title: string;
+  created_at: string;
   body: string | null;
   merged_at: string | null;
   head: { ref: string };
   labels: { name: string }[];
 };
 type Issue = { number: number; title: string };
-type Comment = { body: string; issue_url: string };
-type IssueEvent = { event: string; label?: { name: string }; issue?: { number: number } };
+type Comment = { body: string; issue_url: string; created_at: string };
+type IssueEvent = { created_at: string; event: string; label?: { name: string }; issue?: { number: number } };
 
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(`${API}${path}`, {
@@ -79,15 +83,27 @@ async function soft<T>(path: string): Promise<T[]> {
   }
 }
 
-/** Four repo-wide list calls whatever the number of logged PRs. Null when the PR list can't be reached. */
+const PAGES = 3;
+
+/** A few pages of a repo-wide list; `oldest` is set only when the pages were full, i.e. older items may exist beyond them. */
+async function pages<T extends { created_at: string }>(path: string) {
+  const all = await Promise.all(Array.from({ length: PAGES }, (_, i) => soft<T>(`${path}per_page=100&page=${i + 1}`)));
+  const items = all.flat();
+  const full = all.every((p) => p.length === 100);
+  return { items, oldest: full ? items.reduce((m, x) => (x.created_at < m ? x.created_at : m), "9") : null };
+}
+
+/** Repo-wide list calls (a few pages each) whatever the number of logged PRs. Null when the PR list can't be reached. */
 export async function getBuildNotes(): Promise<Note[] | null> {
   try {
-    const [pulls, issues, comments, events] = await Promise.all([
+    const [pulls, issues, commentPages, eventPages] = await Promise.all([
       get<Pull[]>("/pulls?state=closed&sort=updated&direction=desc&per_page=100"),
       soft<Issue>("/issues?state=all&sort=updated&direction=desc&per_page=100"),
-      soft<Comment>("/issues/comments?sort=created&direction=desc&per_page=100"),
-      soft<IssueEvent>("/issues/events?per_page=100"),
+      pages<Comment>("/issues/comments?sort=created&direction=desc&"),
+      pages<IssueEvent>("/issues/events?"),
     ]);
+    const comments = commentPages.items;
+    const events = eventPages.items;
     const titles = new Map(issues.map((i) => [i.number, i.title]));
     const notes = pulls
       .filter((p) => p.merged_at && p.head.ref.startsWith("agent/"))
@@ -102,11 +118,12 @@ export async function getBuildNotes(): Promise<Note[] | null> {
             prUrl: p.html_url,
             issue,
             issueUrl: issue ? `https://github.com/${REPO}/issues/${issue}` : null,
-            title: (issue && titles.get(issue)) || `Pull request #${p.number}`,
+            title: (issue && titles.get(issue)) || p.title,
             merged: p.merged_at as string,
             entries,
             autoRevisions: mine.filter((c) => c.body.startsWith("<!-- agent-autorevise -->")).length,
             revises: mine.filter((c) => c.body.startsWith("/revise")).length,
+            outcomeKnown: [commentPages.oldest, eventPages.oldest].every((o) => !o || p.created_at >= o),
             // Events keep the history after merge-gate removes the label.
             needsJake:
               p.labels.some((l) => l.name === "needs-jake") ||
