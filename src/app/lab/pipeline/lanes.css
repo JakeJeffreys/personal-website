@@ -1,7 +1,14 @@
-/* Lane marks from existing tokens only: the human lane takes the accent, machine lanes step through neutrals. */
+/* One calm hue per lane. Me is warm (the human), the machine lanes step through cooler hues. */
 :root {
-  --pl-0: var(--color-accent);
-  --pl-1: var(--color-text);
-  --pl-2: var(--color-text-muted);
-  --pl-3: var(--color-text-dim);
+  --pl-0: #b45309;
+  --pl-1: #2563eb;
+  --pl-2: #15803d;
+  --pl-3: #7c3aed;
+}
+
+html.dark {
+  --pl-0: #fbbf24;
+  --pl-1: #60a5fa;
+  --pl-2: #34d399;
+  --pl-3: #a78bfa;
 }

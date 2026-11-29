@@ -205,8 +205,30 @@ export const why = [
   "That makes it a good playground for letting agents do the building while I act as product owner: I write the what, they write the how, and I review from my phone.",
 ];
 
-export const example = [
-  { label: "Issue #9", text: "Asked for a dice roller in the lab." },
-  { label: "PR #13", text: "The build agent's change, checked by CI and the review agent." },
-  { label: "/lab/dice", text: "The shipped page.", href: "/lab/dice" },
-];
+const REPO = "https://github.com/JakeJeffreys/personal-website";
+const ISSUE = { label: "Issue #60", href: `${REPO}/issues/60` };
+const PR = { label: "PR #62", href: `${REPO}/pull/62` };
+
+export type RunNote = { time?: string; text: string; links?: { label: string; href: string }[] };
+
+// What happened at each stage in a real run: issue #60 to PR #62, Nov 29 2026 (UTC).
+export const run = {
+  title: "Issue #60 → PR #62",
+  links: [ISSUE, PR],
+  notes: {
+    issue: { time: "03:19", text: "I filed issue #60, cover art for the lab tiles.", links: [ISSUE] },
+    spec: { text: "Not used in this run. The spec agent didn't exist yet." },
+    label: { time: "03:28", text: "I added the build label." },
+    build: { time: "03:28", text: "The build agent started. After reviews it pushed a fix at 03:39 and a second fix at 03:49." },
+    pr: { time: "03:31", text: "The build agent opened PR #62 (16 files, +362 −28) and Vercel posted a preview.", links: [PR] },
+    ci: { time: "03:36", text: "CI passed. It passed again at 03:39 after the first fix." },
+    review: {
+      time: "03:37",
+      text: "The review agent requested changes: the dice cover sat out of frame, and the fallback cover used raw colors instead of tokens (auto-revision 1 of 3). At 03:47 it asked again: the tile's overflow clipping cut off the keyboard focus ring (auto-revision 2 of 3). The next review ran out of turns and posted nothing, so I raised the review agent's turn cap from 30 to 50 (#63) and re-ran it. It approved at 04:15.",
+    },
+    gate: { time: "04:15", text: "The merge gate labelled the PR would-merge (observe mode)." },
+    deploy: { time: "04:16", text: "I merged." },
+    prod: { time: "04:17", text: "The production check passed on jakejeffreys.dev." },
+    closed: { time: "04:17", text: "It closed #60 with the live links. About an hour from issue to live.", links: [ISSUE] },
+  } satisfies Record<string, RunNote>,
+};

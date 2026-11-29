@@ -29,7 +29,7 @@ export default function PipelinePage() {
         <p className="mb-10 max-w-3xl text-base leading-7" style={muted}>
           I file an issue from my phone. A build agent writes the change, CI gates check it, a second agent reviews it, a
           merge policy decides whether it needs me, and a production check confirms it is live. This page was built by that
-          same pipeline. Tap a stage or a loop to read about it, or replay a real run. Want the numbers?{" "}
+          same pipeline. Tap a stage or a loop to read about it, or walk through a real run at your own pace. Want the numbers?{" "}
           <Link href="/lab/pipeline-stats" className="underline underline-offset-4" style={{ color: "var(--color-accent-ink)" }}>
             See the pipeline stats
           </Link>
