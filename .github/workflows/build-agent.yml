@@ -25,6 +25,22 @@ permissions: {}
 env:
   BUILD_MODEL: claude-sonnet-5-5
   MAX_FIXUPS: 2
+  SHIPS_LOG_VOICE: >-
+    Write it as a ship's log. Jake is the captain, the issue is the orders, the review agent is the quartermaster,
+    CI is the harbor inspectors, production is port. Two to five short lines, dry and wry, plus a final
+    `Lesson: ...` line only when there's a real one. Log only what actually happened in this run: what was unclear,
+    what you assumed, what got caught and how you fixed it, or why you refused. Never invent events. The log so far
+    is at the end of the PR description; carry the story on instead of repeating it. No headings, no em dashes.
+    The workflow adds the timestamp and posts it whether or not you pushed.
+  # Run with bash -c from the workflow's own env, never from the checkout: revise and fix-up check out agent code.
+  SHIPS_LOG_APPEND: |
+    f="$RUNNER_TEMP/ships-log-entry.md"
+    [ -n "$PR" ] && [ -s "$f" ] || exit 0
+    body=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
+    grep -q "^## Ship's log" <<< "$body" || body=$(printf "%s\n\n## Ship's log" "$body")
+    entry=$(head -c 1200 "$f" | sed -E 's/^#+ *//')
+    printf "%s\n\n**%s · %s**\n%s\n" "$body" "$(date -u '+%d %b %H:%M UTC')" "$LABEL" "$entry" \
+      | gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --body-file -
 
 jobs:
   build:
@@ -83,7 +99,7 @@ jobs:
             --model ${{ env.BUILD_MODEL }}
             --max-turns 60
             --permission-mode acceptEdits
-            --allowedTools "Bash(bun run lint),Bash(bun run typecheck),Bash(bun run build),Bash(bun run test),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push -u origin ${{ env.BRANCH }}),Bash(gh pr create:*)"
+            --allowedTools "Bash(bun run lint),Bash(bun run typecheck),Bash(bun run build),Bash(bun run test),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push -u origin ${{ env.BRANCH }}),Bash(gh pr create:*),Write(/${{ runner.temp }}/ships-log-entry.md)"
           prompt: |
             You are the build agent for jakejeffreys.dev. Implement GitHub issue #${{ github.event.issue.number }}.
 
@@ -102,9 +118,17 @@ jobs:
             5. Open the PR: gh pr create --base main --head ${{ env.BRANCH }} --title "<short title>" --body "<body>"
                The body's first line is exactly `Implements #${{ github.event.issue.number }}`. Then: what changed, how
                each acceptance criterion is met, and anything you could not do. Keep it short; it's read on a phone.
+            6. Write the first entry of the PR's ship's log to ${{ runner.temp }}/ships-log-entry.md.
+               ${{ env.SHIPS_LOG_VOICE }}
 
             If the issue is ambiguous, or needs a change to a file CLAUDE.md forbids, don't guess and don't commit.
             Explain what you need in your final message.
+
+      - name: Add the ship's log entry
+        if: always()
+        env:
+          LABEL: first build
+        run: PR="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')" bash -c "$SHIPS_LOG_APPEND"
 
       - name: Report back on the issue
         if: always()
@@ -209,7 +233,7 @@ jobs:
             --model ${{ env.BUILD_MODEL }}
             --max-turns 40
             --permission-mode acceptEdits
-            --allowedTools "Bash(bun run lint),Bash(bun run typecheck),Bash(bun run build),Bash(bun run test),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin ${{ steps.pr.outputs.branch }}),Bash(gh pr view ${{ env.PR }} --json body),Bash(gh issue view ${{ steps.pr.outputs.issue }} --json body)"
+            --allowedTools "Bash(bun run lint),Bash(bun run typecheck),Bash(bun run build),Bash(bun run test),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin ${{ steps.pr.outputs.branch }}),Bash(gh pr view ${{ env.PR }} --json body),Bash(gh issue view ${{ steps.pr.outputs.issue }} --json body),Write(/${{ runner.temp }}/ships-log-entry.md)"
           prompt: |
             You are the build agent for jakejeffreys.dev. PR #${{ env.PR }} (branch ${{ steps.pr.outputs.branch }}) is yours.
 
@@ -234,7 +258,15 @@ jobs:
             2. Make the revision on this branch.
             3. Run `bun run lint`, `bun run typecheck`, `bun run build`, then `bun run test` until all four pass.
             4. Commit, then push with exactly: git push origin ${{ steps.pr.outputs.branch }}
+            5. Write this run's ship's log entry to ${{ runner.temp }}/ships-log-entry.md.
+               ${{ env.SHIPS_LOG_VOICE }}
             Don't open a new PR. If the revision conflicts with CLAUDE.md, don't commit; explain in your final message.
+
+      - name: Add the ship's log entry
+        if: always()
+        env:
+          LABEL: ${{ github.event_name == 'issue_comment' && '/revise from Jake' || 'review sent it back' }}
+        run: bash -c "$SHIPS_LOG_APPEND"
 
       - name: Report back on the PR
         if: always()
@@ -333,7 +365,7 @@ jobs:
             --model ${{ env.BUILD_MODEL }}
             --max-turns 40
             --permission-mode acceptEdits
-            --allowedTools "Read(/${{ runner.temp }}/ci-failure.log),Bash(bun run lint),Bash(bun run typecheck),Bash(bun run build),Bash(bun run test),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin ${{ env.BRANCH }}),Bash(gh pr view ${{ steps.gate.outputs.pr }} --json body),Bash(gh issue view ${{ steps.gate.outputs.issue }} --json body)"
+            --allowedTools "Read(/${{ runner.temp }}/ci-failure.log),Bash(bun run lint),Bash(bun run typecheck),Bash(bun run build),Bash(bun run test),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin ${{ env.BRANCH }}),Bash(gh pr view ${{ steps.gate.outputs.pr }} --json body),Bash(gh issue view ${{ steps.gate.outputs.issue }} --json body),Write(/${{ runner.temp }}/ships-log-entry.md)"
           prompt: |
             You are the build agent for jakejeffreys.dev. CI failed on your PR #${{ steps.gate.outputs.pr }} (branch
             ${{ env.BRANCH }}). This is fix-up attempt ${{ steps.gate.outputs.attempt }} of ${{ env.MAX_FIXUPS }}.
@@ -346,7 +378,16 @@ jobs:
             2. Fix the failure. Never delete, skip, or loosen a test or threshold to get green.
             3. Run `bun run lint`, `bun run typecheck`, `bun run build`, then `bun run test` until all four pass.
             4. Commit, then push with exactly: git push origin ${{ env.BRANCH }}
+            5. Write this run's ship's log entry to ${{ runner.temp }}/ships-log-entry.md.
+               ${{ env.SHIPS_LOG_VOICE }}
             If the failure isn't caused by this PR (a flaky external site, say), don't commit; explain in your final message.
+
+      - name: Add the ship's log entry
+        if: always() && steps.gate.outputs.attempt
+        env:
+          PR: ${{ steps.gate.outputs.pr }}
+          LABEL: CI fix-up ${{ steps.gate.outputs.attempt }}
+        run: bash -c "$SHIPS_LOG_APPEND"
 
       - name: Report back on the PR
         if: always() && steps.gate.outputs.attempt

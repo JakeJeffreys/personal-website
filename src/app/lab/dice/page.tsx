@@ -5,7 +5,7 @@ import DiceRoller from "./DiceRoller";
 
 export const metadata: Metadata = {
   title: "Dice — Lab — Jake Jeffreys",
-  description: "Roll one to six dice.",
+  description: "Roll up to six mixed dice, with odds and a narrator.",
 };
 
 export default function DicePage() {
