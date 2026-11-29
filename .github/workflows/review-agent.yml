@@ -107,6 +107,28 @@ jobs:
           [ -s "$RUNNER_TEMP/revise/instructions.md" ] || echo "None." > "$RUNNER_TEMP/revise/instructions.md"
           cat "$RUNNER_TEMP/revise/instructions.md"
 
+      - name: Collect earlier reviews
+        id: earlier
+        if: steps.ctx.outputs.issue
+        env:
+          PR: ${{ steps.ctx.outputs.pr }}
+          SHA: ${{ steps.ctx.outputs.sha }}
+        run: |
+          # This agent's reviews of earlier commits, oldest first. Dismissed ones are left out: Jake judged those wrong.
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews?per_page=100" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and .state != \"DISMISSED\"
+                and (.body | contains(\"review-agent verdict=\")) and (.body | contains(\"sha=$SHA\") | not))
+              | \"## Review of \(.commit_id)\n\n\(.body)\n\"" > "$RUNNER_TEMP/revise/earlier-reviews.md"
+          last=$(grep -oE '^## Review of [0-9a-f]{40}' "$RUNNER_TEMP/revise/earlier-reviews.md" | tail -1 | grep -oE '[0-9a-f]{40}' || true)
+          if [ -z "$last" ]; then
+            echo "None. This is the first review of this PR." > "$RUNNER_TEMP/revise/earlier-reviews.md"
+            echo "round=first" >> "$GITHUB_OUTPUT"
+          else
+            echo "round=later" >> "$GITHUB_OUTPUT"
+            echo "last=$last" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Earlier reviews: $(grep -c '^## Review of' "$RUNNER_TEMP/revise/earlier-reviews.md" || true), last reviewed: ${last:-none}"
+
       - name: Review agent
         id: review
         if: steps.ctx.outputs.issue
@@ -135,6 +157,7 @@ jobs:
             - The PR description: `gh pr view ${{ steps.ctx.outputs.pr }} --json body`
             - The change: `git diff origin/main...HEAD` (read full files with Read where you need context)
             - Jake's `/revise` comments on this PR, oldest first: ${{ runner.temp }}/revise/instructions.md
+            - Your own earlier reviews of this PR, oldest first: ${{ runner.temp }}/revise/earlier-reviews.md
             - CLAUDE.md as it is on main, the rules the change must follow: `git show origin/main:CLAUDE.md`.
               Don't use the PR branch's copy; it can be stale.
             - Screenshots at 390px and 1280px, and Lighthouse scores, under ${{ runner.temp }}/ci-report/
@@ -156,11 +179,24 @@ jobs:
                for the design system in CLAUDE.md (a lab experiment may depart from it on purpose).
             4. Real bugs: logic errors, unhandled states, things that will break in a browser.
 
+            This review is round: ${{ steps.earlier.outputs.round }}. Each round sends the PR back to the build agent,
+            so the loop should converge rather than uncover something new every time.
+            - First round: be exhaustive. Report every blocking problem you can find now; later rounds treat most new
+              findings in unchanged code as nits.
+            - Later rounds: the last commit you reviewed is ${{ steps.earlier.outputs.last }}. (a) Check that each
+              blocking finding from your earlier reviews is fixed and hasn't come back; mark it plainly if it hasn't.
+              (b) Review what changed since then (`git diff ${{ steps.earlier.outputs.last }}..HEAD`) as thoroughly as a
+              first round. (c) In code that hasn't changed since your last review, a new finding is blocking only if it
+              is an accessibility failure, a CLAUDE.md violation, or a bug a visitor will hit. Anything else there is a
+              nit. Don't re-raise a finding Jake's /revise overrode or that an earlier review already accepted.
+
             Severity is not a judgment call:
-            - Blocking: anything that makes an acceptance criterion false in any case, edge cases included (a criterion
-              that holds "most of the time" is not met). Also any CLAUDE.md violation, accessibility failure, or bug a
-              visitor could hit.
-            - Nit: style preferences, polish, and suggestions where the behavior is already correct.
+            - Blocking: an acceptance criterion that is false as shipped, including realistic edge cases (empty and
+              loading states, a failed fetch, 390px, keyboard only, reduced motion, both themes). Also any CLAUDE.md
+              violation, accessibility failure, or bug a visitor can hit today.
+            - Nit: hypothetical future scale (what happens past N items, or at traffic this site doesn't have),
+              defensive hardening, style preferences, polish, and suggestions where the behavior is already correct.
+              If a limit will realistically be hit within a few months, say so in the nit and suggest the fix.
             If you find a blocking issue that touches a criterion, mark that criterion not met and cite the finding.
             Never list the same problem as a nit in one place and a pass in another.
 
