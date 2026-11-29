@@ -133,7 +133,7 @@ export default async function BuildNotesPage() {
                             /^[-*\s]*lesson:/i.test(l) ? (
                               <p
                                 key={j}
-                                className="break-words border-l-2 pl-3 underline decoration-2 underline-offset-4"
+                                className="break-words border-l-2 pl-3"
                                 style={{ ...strong, borderColor: "var(--color-accent-ink)" }}
                               >
                                 {l}

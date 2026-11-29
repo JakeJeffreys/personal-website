@@ -74,13 +74,28 @@ export function extractLog(body: string | null): LogEntry[] | null {
 const issueNum = (url: string) => Number(url.match(/\/(\d+)$/)?.[1]) || 0;
 
 /** Optional lookups: a failure costs detail (titles, outcome counts), not the whole page. */
-async function soft<T>(path: string): Promise<T[]> {
+async function soft<T>(path: string): Promise<T[] | null> {
   try {
     return await get<T[]>(path);
   } catch (err) {
     console.error("Ship's log lookup failed:", err);
-    return [];
+    return null;
   }
+}
+
+const PR_PAGES = 5;
+
+/** Closed PRs a page at a time, so older logged voyages survive past 100 closed PRs. The first page must load. */
+async function closedPulls(): Promise<Pull[]> {
+  const all: Pull[] = [];
+  for (let i = 1; i <= PR_PAGES; i++) {
+    const path = `/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=${i}`;
+    const page = i === 1 ? await get<Pull[]>(path) : await soft<Pull>(path);
+    if (!page) break;
+    all.push(...page);
+    if (page.length < 100) break;
+  }
+  return all;
 }
 
 const PAGES = 3;
@@ -88,23 +103,24 @@ const PAGES = 3;
 /** A few pages of a repo-wide list; `oldest` is set only when the pages were full, i.e. older items may exist beyond them. */
 async function pages<T extends { created_at: string }>(path: string) {
   const all = await Promise.all(Array.from({ length: PAGES }, (_, i) => soft<T>(`${path}per_page=100&page=${i + 1}`)));
-  const items = all.flat();
-  const full = all.every((p) => p.length === 100);
-  return { items, oldest: full ? items.reduce((m, x) => (x.created_at < m ? x.created_at : m), "9") : null };
+  const failed = all.some((p) => p === null);
+  const items = all.flatMap((p) => p ?? []);
+  const full = all.every((p) => p?.length === 100);
+  return { items, failed, oldest: full ? items.reduce((m, x) => (x.created_at < m ? x.created_at : m), "9") : null };
 }
 
 /** Repo-wide list calls (a few pages each) whatever the number of logged PRs. Null when the PR list can't be reached. */
 export async function getBuildNotes(): Promise<Note[] | null> {
   try {
     const [pulls, issues, commentPages, eventPages] = await Promise.all([
-      get<Pull[]>("/pulls?state=closed&sort=updated&direction=desc&per_page=100"),
+      closedPulls(),
       soft<Issue>("/issues?state=all&sort=updated&direction=desc&per_page=100"),
       pages<Comment>("/issues/comments?sort=created&direction=desc&"),
       pages<IssueEvent>("/issues/events?"),
     ]);
     const comments = commentPages.items;
     const events = eventPages.items;
-    const titles = new Map(issues.map((i) => [i.number, i.title]));
+    const titles = new Map((issues ?? []).map((i) => [i.number, i.title]));
     const notes = pulls
       .filter((p) => p.merged_at && p.head.ref.startsWith("agent/"))
       .flatMap((p): Note[] => {
@@ -123,7 +139,7 @@ export async function getBuildNotes(): Promise<Note[] | null> {
             entries,
             autoRevisions: mine.filter((c) => c.body.startsWith("<!-- agent-autorevise -->")).length,
             revises: mine.filter((c) => c.body.startsWith("/revise")).length,
-            outcomeKnown: [commentPages.oldest, eventPages.oldest].every((o) => !o || p.created_at >= o),
+            outcomeKnown: !commentPages.failed && !eventPages.failed && [commentPages.oldest, eventPages.oldest].every((o) => !o || p.created_at >= o),
             // Events keep the history after merge-gate removes the label.
             needsJake:
               p.labels.some((l) => l.name === "needs-jake") ||
