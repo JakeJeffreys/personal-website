@@ -1,0 +1,20 @@
+:root {
+  --queue-cover-bg: #e6f2ee;
+  --queue-cover-line: #1f6f5c;
+  --queue-cover-dot: #e08a1e;
+  --queue-cover-dead: #b3392f;
+}
+html.dark {
+  --queue-cover-bg: #12261f;
+  --queue-cover-line: #5fc4a8;
+  --queue-cover-dot: #f2a844;
+  --queue-cover-dead: #f0786c;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .queue-cover-dot {
+    transition: transform 250ms ease-out;
+  }
+  [data-lab-tile]:is(:hover, :focus-visible) .queue-cover-dot {
+    transform: translateX(8px);
+  }
+}

@@ -1,0 +1,27 @@
+:root {
+  --dice-cover-bg: #fbeed6;
+  --dice-cover-die: #fffaf0;
+  --dice-cover-ink: #5b2a1a;
+  --dice-cover-face: #c8452d;
+}
+html.dark {
+  --dice-cover-bg: #2b1a17;
+  --dice-cover-die: #3d2621;
+  --dice-cover-ink: #f3d9c4;
+  --dice-cover-face: #ef7a60;
+}
+.dice-cover-die {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dice-cover-die {
+    transition: transform 250ms ease-out;
+  }
+  [data-lab-tile]:is(:hover, :focus-visible) .dice-cover-die-a {
+    transform: rotate(40deg);
+  }
+  [data-lab-tile]:is(:hover, :focus-visible) .dice-cover-die-b {
+    transform: rotate(-30deg);
+  }
+}
