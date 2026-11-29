@@ -1,0 +1,7 @@
+/* Lane marks from existing tokens only: the human lane takes the accent, machine lanes step through neutrals. */
+:root {
+  --pl-0: var(--color-accent);
+  --pl-1: var(--color-text);
+  --pl-2: var(--color-text-muted);
+  --pl-3: var(--color-text-dim);
+}

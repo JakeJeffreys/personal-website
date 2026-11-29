@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Card, SectionHeading } from "@/components/ui";
+import { SectionHeading } from "@/components/ui";
 import PipelineDiagram from "./PipelineDiagram";
-import { example, loops, why, zones } from "./stages";
+import ZoneLadder from "./ZoneLadder";
+import { why } from "./stages";
 
 export const metadata: Metadata = {
   title: "Agent pipeline — Lab — Jake Jeffreys",
@@ -15,7 +16,7 @@ const heading = { color: "var(--color-text)" };
 export default function PipelinePage() {
   return (
     <main className="min-h-screen px-6 py-24">
-      <div className="mx-auto max-w-3xl">
+      <div className="mx-auto max-w-6xl">
         <Link
           href="/lab"
           className="mb-10 inline-block font-mono text-xs uppercase tracking-[0.14em] underline-offset-4 hover:underline"
@@ -25,66 +26,29 @@ export default function PipelinePage() {
         </Link>
         <SectionHeading title="The agent pipeline" eyebrow="experiment" as="h1" />
 
-        <p className="mb-12 text-base leading-7" style={muted}>
+        <p className="mb-10 max-w-3xl text-base leading-7" style={muted}>
           I file an issue from my phone. A build agent writes the change, CI gates check it, a second agent reviews it, a
           merge policy decides whether it needs me, and a production check confirms it is live. This page was built by that
-          same pipeline. Tap a stage to open it.
+          same pipeline. Tap a stage or a loop to read about it, or replay a real run. Want the numbers?{" "}
+          <Link href="/lab/pipeline-stats" className="underline underline-offset-4" style={{ color: "var(--color-accent-ink)" }}>
+            See the pipeline stats
+          </Link>
+          .
         </p>
 
         <PipelineDiagram />
 
-        <section aria-labelledby="loops" className="mt-20">
-          <h2 id="loops" className="mb-2 text-2xl font-semibold tracking-tight" style={heading}>
-            Three loops
-          </h2>
-          <p className="mb-6 text-sm leading-6" style={muted}>
-            Work can circle back. The two automatic loops have a limit, and running out of tries ends at the
-            needs-jake label. The /revise loop only runs when I comment, so I am the limit.
-          </p>
-          <ul className="grid gap-6">
-            {loops.map((loop) => (
-              <li key={loop.id}>
-                <Card>
-                  <div className="p-5">
-                    <h3 className="text-lg font-semibold tracking-tight" style={heading}>
-                      {loop.title}
-                    </h3>
-                    <p className="mt-1 font-mono text-xs" style={{ color: "var(--color-accent-ink)" }}>
-                      ↻ {loop.path}
-                    </p>
-                    <p className="mt-1 font-mono text-xs" style={{ color: "var(--color-text-dim)" }}>
-                      {loop.limit}
-                    </p>
-                    <p className="mt-3 text-sm leading-6" style={muted}>
-                      {loop.end}
-                    </p>
-                  </div>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section aria-labelledby="zones" className="mt-20">
+        <section aria-labelledby="zones" className="mt-16 max-w-3xl">
           <h2 id="zones" className="mb-2 text-2xl font-semibold tracking-tight" style={heading}>
             What the merge gate checks
           </h2>
           <p className="mb-6 text-sm leading-6" style={muted}>
-            A PR gets the strictest rules of every zone it touches.
+            A PR gets the strictest rules of every zone it touches. The longer the bar, the stricter the zone.
           </p>
-          <dl className="space-y-4 text-sm leading-6">
-            {zones.map((z) => (
-              <div key={z.name}>
-                <dt className="font-mono text-xs uppercase tracking-[0.14em]" style={{ color: "var(--color-accent-ink)" }}>
-                  {z.name}
-                </dt>
-                <dd style={muted}>{z.rule}</dd>
-              </div>
-            ))}
-          </dl>
+          <ZoneLadder />
         </section>
 
-        <section aria-labelledby="why" className="mt-20">
+        <section aria-labelledby="why" className="mt-16 max-w-3xl">
           <h2 id="why" className="mb-4 text-2xl font-semibold tracking-tight" style={heading}>
             Why bother
           </h2>
@@ -93,30 +57,6 @@ export default function PipelinePage() {
               {p}
             </p>
           ))}
-        </section>
-
-        <section aria-labelledby="example" className="mt-20">
-          <h2 id="example" className="mb-4 text-2xl font-semibold tracking-tight" style={heading}>
-            A real run: the dice roller
-          </h2>
-          <ol className="space-y-3">
-            {example.map((e) => (
-              <li key={e.label} className="text-sm leading-6" style={muted}>
-                <span className="font-mono text-xs uppercase tracking-[0.14em]" style={{ color: "var(--color-accent-ink)" }}>
-                  {e.label}
-                </span>{" "}
-                {e.text}
-                {e.href && (
-                  <>
-                    {" "}
-                    <Link href={e.href} className="underline underline-offset-4" style={{ color: "var(--color-accent-ink)" }}>
-                      Open it
-                    </Link>
-                  </>
-                )}
-              </li>
-            ))}
-          </ol>
         </section>
       </div>
     </main>
