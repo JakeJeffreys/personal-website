@@ -37,7 +37,7 @@ export default function PipelinePage() {
         <p className="mt-6 max-w-3xl text-sm leading-6" style={muted}>
           Want the agent&apos;s side of it? Read its{" "}
           <Link href="/lab/build-notes" className="underline underline-offset-4" style={{ color: "var(--color-accent-ink)" }}>
-            build notes
+            ship&apos;s log
           </Link>
           .
         </p>

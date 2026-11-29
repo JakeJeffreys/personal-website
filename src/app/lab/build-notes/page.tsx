@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, SectionHeading } from "@/components/ui";
+import { Special_Elite } from "next/font/google";
 import { getBuildNotes } from "./notes";
+
+// Typewriter face for log entries, loaded for this experiment only.
+const typewriter = Special_Elite({ weight: "400", subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
   title: "Ship's log — Lab — Jake Jeffreys",
@@ -72,10 +76,19 @@ export default async function BuildNotesPage() {
             GitHub could not be reached, so the log is unavailable right now. Try again in a little while.
           </p>
         ) : notes.length === 0 ? (
-          <p className="text-sm leading-6" style={muted}>
-            The log is empty. Voyages appear here once a merged agent PR has a &ldquo;Ship&rsquo;s log&rdquo; section in
-            its description.
-          </p>
+          <div className="flex items-start gap-4">
+            <svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="var(--color-text-muted)" strokeWidth="1.5" aria-hidden="true" className="shrink-0">
+              <circle cx="24" cy="24" r="20" />
+              <circle cx="24" cy="24" r="16" strokeOpacity="0.4" />
+              <path d="M24 4v6M24 38v6M4 24h6M38 24h6" />
+              <path d="M24 10l4 14-4 14-4-14z" fill="var(--color-accent-ink)" stroke="var(--color-accent-ink)" strokeLinejoin="round" />
+              <circle cx="24" cy="24" r="2" fill="var(--color-background)" />
+            </svg>
+            <p className={`${typewriter.className} text-sm leading-7`} style={muted}>
+              The log is empty. Voyages appear here once a merged agent PR has a &ldquo;Ship&rsquo;s log&rdquo; section
+              in its description.
+            </p>
+          </div>
         ) : (
           <ol className="grid gap-6">
             {notes.map((n) => (
@@ -107,9 +120,9 @@ export default async function BuildNotesPage() {
                     </p>
                     <ol className="mt-4 grid gap-4">
                       {n.entries.map((e, i) => (
-                        <li key={i} style={ruled} className="font-mono text-sm">
+                        <li key={i} style={ruled} className={`${typewriter.className} text-sm`}>
                           {(e.when || e.trigger) && (
-                            <p className="text-xs font-semibold" style={strong}>
+                            <p className="text-xs" style={{ ...strong, lineHeight: "1.75rem" }}>
                               {e.when}
                               {e.when && e.trigger && " · "}
                               {e.trigger}
@@ -119,7 +132,7 @@ export default async function BuildNotesPage() {
                             /^lesson:/i.test(l) ? (
                               <p
                                 key={j}
-                                className="break-words border-l-2 pl-3 font-semibold"
+                                className="break-words border-l-2 pl-3 underline decoration-2 underline-offset-4"
                                 style={{ ...strong, borderColor: "var(--color-accent-ink)" }}
                               >
                                 {l}

@@ -25,8 +25,8 @@ type Pull = {
   labels: { name: string }[];
 };
 type Issue = { number: number; title: string };
-type Comment = { body: string };
-type IssueEvent = { event: string; label?: { name: string } };
+type Comment = { body: string; issue_url: string };
+type IssueEvent = { event: string; label?: { name: string }; issue?: { number: number } };
 
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(`${API}${path}`, {
@@ -67,42 +67,54 @@ export function extractLog(body: string | null): LogEntry[] | null {
   return entries.length ? entries : null;
 }
 
-/** Returns null when GitHub can't be reached, so the page can show a fallback. */
+const issueNum = (url: string) => Number(url.match(/\/(\d+)$/)?.[1]) || 0;
+
+/** Optional lookups: a failure costs detail (titles, outcome counts), not the whole page. */
+async function soft<T>(path: string): Promise<T[]> {
+  try {
+    return await get<T[]>(path);
+  } catch (err) {
+    console.error("Ship's log lookup failed:", err);
+    return [];
+  }
+}
+
+/** Four repo-wide list calls whatever the number of logged PRs. Null when the PR list can't be reached. */
 export async function getBuildNotes(): Promise<Note[] | null> {
   try {
-    const pulls = await get<Pull[]>("/pulls?state=closed&sort=updated&direction=desc&per_page=100");
-    const withLogs = pulls
+    const [pulls, issues, comments, events] = await Promise.all([
+      get<Pull[]>("/pulls?state=closed&sort=updated&direction=desc&per_page=100"),
+      soft<Issue>("/issues?state=all&sort=updated&direction=desc&per_page=100"),
+      soft<Comment>("/issues/comments?sort=created&direction=desc&per_page=100"),
+      soft<IssueEvent>("/issues/events?per_page=100"),
+    ]);
+    const titles = new Map(issues.map((i) => [i.number, i.title]));
+    const notes = pulls
       .filter((p) => p.merged_at && p.head.ref.startsWith("agent/"))
-      .map((p) => ({ p, entries: extractLog(p.body) }))
-      .filter((x): x is { p: Pull; entries: LogEntry[] } => x.entries !== null);
-
-    // Per-PR lookups only for PRs that have a log, so old entries stay accurate without a fixed window.
-    const notes = await Promise.all(
-      withLogs.map(async ({ p, entries }): Promise<Note> => {
+      .flatMap((p): Note[] => {
+        const entries = extractLog(p.body);
+        if (!entries) return [];
         const issue = Number(p.body?.match(/Implements #(\d+)/)?.[1] ?? p.head.ref.match(/issue-(\d+)/)?.[1]) || null;
-        const [comments, events, issueData] = await Promise.all([
-          get<Comment[]>(`/issues/${p.number}/comments?per_page=100`),
-          get<IssueEvent[]>(`/issues/${p.number}/events?per_page=100`),
-          issue ? get<Issue>(`/issues/${issue}`) : Promise.resolve(null),
-        ]);
-        return {
-          pr: p.number,
-          prUrl: p.html_url,
-          issue,
-          issueUrl: issue ? `https://github.com/${REPO}/issues/${issue}` : null,
-          title: issueData?.title || `Pull request #${p.number}`,
-          merged: p.merged_at as string,
-          entries,
-          autoRevisions: comments.filter((c) => c.body.startsWith("<!-- agent-autorevise -->")).length,
-          revises: comments.filter((c) => c.body.startsWith("/revise")).length,
-          // Events keep the history after merge-gate removes the label.
-          needsJake:
-            p.labels.some((l) => l.name === "needs-jake") ||
-            events.some((e) => e.event === "labeled" && e.label?.name === "needs-jake") ||
-            comments.some((c) => c.body.includes("Labelled `needs-jake`")),
-        };
-      }),
-    );
+        const mine = comments.filter((c) => issueNum(c.issue_url) === p.number);
+        return [
+          {
+            pr: p.number,
+            prUrl: p.html_url,
+            issue,
+            issueUrl: issue ? `https://github.com/${REPO}/issues/${issue}` : null,
+            title: (issue && titles.get(issue)) || `Pull request #${p.number}`,
+            merged: p.merged_at as string,
+            entries,
+            autoRevisions: mine.filter((c) => c.body.startsWith("<!-- agent-autorevise -->")).length,
+            revises: mine.filter((c) => c.body.startsWith("/revise")).length,
+            // Events keep the history after merge-gate removes the label.
+            needsJake:
+              p.labels.some((l) => l.name === "needs-jake") ||
+              events.some((e) => e.issue?.number === p.number && e.event === "labeled" && e.label?.name === "needs-jake") ||
+              mine.some((c) => c.body.includes("Labelled `needs-jake`")),
+          },
+        ];
+      });
     return notes.sort((a, b) => b.merged.localeCompare(a.merged));
   } catch (err) {
     console.error("Ship's log fetch failed:", err);
