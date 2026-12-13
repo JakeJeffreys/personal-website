@@ -1,7 +1,7 @@
 const REPO = "JakeJeffreys/personal-website";
 const API = `https://api.github.com/repos/${REPO}`;
 // Unauthenticated GitHub allows 60 calls an hour. Live state: 2 calls plus one per open agent PR, every 10 minutes.
-// History (deploys and the last run): 4 calls, hourly.
+// Plus 1 call for recent workflow runs every 10 minutes, and the last run's history: 3 to 9 calls, hourly.
 const REVALIDATE = 600;
 const HISTORY = 3600;
 
@@ -11,13 +11,20 @@ export type Item = { label: string; title: string; href: string; stage: StageId;
 export type Delivery = { label: string; title: string; href: string; merged: string };
 export type Segment = { kind: "agent" | "check" | "wait" | "ship"; label: string; minutes: number };
 export type Run = { label: string; href: string; segments: Segment[]; minutes: number };
-export type Deploys = { perDay: number[]; total: number };
+export type Outcome = "pass" | "fail" | "running" | "cancelled";
+export type Runs = {
+  recent: { outcome: Outcome; title: string }[];
+  running: number;
+  passed: number;
+  finished: number;
+  failing: { name: string; subject: string; href: string }[];
+};
 export type FactoryState = {
   items: Item[];
   lastDelivery: Delivery | null;
   shipped: number;
   lastRun: Run | null;
-  deploys: Deploys | null;
+  runs: Runs | null;
   fetchedAt: string;
 };
 
@@ -37,7 +44,15 @@ type CheckRuns = { check_runs: { status: string; conclusion: string | null }[] }
 type IssueEvent = { event: string; created_at: string; label?: { name: string } };
 type Review = { user: { login: string } | null; body: string; submitted_at: string };
 type Comment = { body: string; created_at: string };
-type Deployment = { created_at: string };
+type WorkflowRun = {
+  name: string;
+  display_title: string;
+  status: string;
+  conclusion: string | null;
+  head_branch: string;
+  html_url: string;
+  created_at: string;
+};
 
 async function get<T>(path: string, revalidate = REVALIDATE): Promise<T> {
   const res = await fetch(`${API}${path}`, {
@@ -73,26 +88,57 @@ async function getRun(p: Pull): Promise<Run | null> {
 
   const segments: Segment[] = [
     { kind: "agent", label: "building", minutes: minutesBetween(labeled, p.created_at) },
-    { kind: "check", label: "checks and review", minutes: minutesBetween(p.created_at, approved) },
+    { kind: "check", label: "tests and review", minutes: minutesBetween(p.created_at, approved) },
     { kind: "wait", label: "waiting for me", minutes: minutesBetween(approved, p.merged_at) },
-    { kind: "ship", label: "deploy and production check", minutes: minutesBetween(p.merged_at, live) },
+    { kind: "ship", label: "shipping", minutes: minutesBetween(p.merged_at, live) },
   ];
   return { label: `#${p.number}`, href: p.html_url, segments, minutes: minutesBetween(labeled, live) };
 }
 
-/** Production deploys per UTC day for the last 30 days, oldest first. */
-async function getDeploys(): Promise<Deploys> {
-  const deployments = await get<Deployment[]>("/deployments?environment=Production&per_page=100", HISTORY);
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
-  const perDay = Array<number>(30).fill(0);
-  for (const d of deployments) {
-    const day = new Date(d.created_at);
-    day.setUTCHours(0, 0, 0, 0);
-    const ago = Math.round((today.getTime() - day.getTime()) / 86400000);
-    if (ago >= 0 && ago < 30) perDay[29 - ago]++;
+/** The newest of these merged PRs that has made it all the way to live. A just-merged PR is still shipping. */
+async function latestCompleteRun(pulls: Pull[]): Promise<Run | null> {
+  for (const p of pulls) {
+    const run = await getRun(p).catch(() => null);
+    if (run) return run;
   }
-  return { perDay, total: perDay.reduce((a, b) => a + b, 0) };
+  return null;
+}
+
+/** Recent workflow runs, for the condensed control room. Skipped runs did nothing and are left out. */
+async function getRuns(): Promise<Runs> {
+  const { workflow_runs } = await get<{ workflow_runs: WorkflowRun[] }>("/actions/runs?per_page=100");
+  const runs = workflow_runs.flatMap((r) => {
+    const outcome: Outcome | null =
+      r.status !== "completed"
+        ? "running"
+        : r.conclusion === "success"
+          ? "pass"
+          : r.conclusion === "cancelled"
+            ? "cancelled"
+            : r.conclusion === "skipped" || r.conclusion === "neutral"
+              ? null
+              : "fail";
+    return outcome ? [{ ...r, outcome }] : [];
+  });
+  const subject = (r: WorkflowRun) =>
+    r.display_title !== r.name ? r.display_title : r.head_branch !== "main" ? r.head_branch : "";
+  const finished = runs.slice(0, 50).filter((r) => r.outcome === "pass" || r.outcome === "fail");
+  // A workflow needs Jake when its latest finished run in the last week failed.
+  const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+  const latest = new Map<string, (typeof runs)[number]>();
+  for (const r of runs) if (r.outcome !== "running" && r.outcome !== "cancelled" && !latest.has(r.name)) latest.set(r.name, r);
+  return {
+    recent: runs
+      .slice(0, 24)
+      .reverse()
+      .map((r) => ({ outcome: r.outcome, title: `${r.name}: ${r.outcome}${subject(r) ? ` · ${subject(r)}` : ""}` })),
+    running: runs.filter((r) => r.outcome === "running").length,
+    passed: finished.filter((r) => r.outcome === "pass").length,
+    finished: finished.length,
+    failing: [...latest.values()]
+      .filter((r) => r.outcome === "fail" && Date.parse(r.created_at) > weekAgo)
+      .map((r) => ({ name: r.name, subject: subject(r), href: r.html_url })),
+  };
 }
 
 /** Where each piece of live work sits in the pipeline. Returns null if GitHub can't be reached. */
@@ -153,7 +199,7 @@ export async function getFactoryState(): Promise<FactoryState | null> {
         : stage === "build"
           ? "being built"
           : "being specced";
-      items.push({ label: `#${issue.number}`, title: issue.title, href: issue.html_url, stage, status });
+      items.push({ label: `#${issue.number}`, title: issue.title.replace(/^\[feature\]\s*/, ""), href: issue.html_url, stage, status });
     }
 
     const merged = agent
@@ -161,9 +207,9 @@ export async function getFactoryState(): Promise<FactoryState | null> {
       .sort((a, b) => b.merged_at!.localeCompare(a.merged_at!));
     const last = merged[0];
     // History is a nice-to-have: if it fails, the live state still renders.
-    const [lastRun, deploys] = await Promise.all([
-      last ? getRun(last).catch(() => null) : null,
-      getDeploys().catch(() => null),
+    const [lastRun, recentRuns] = await Promise.all([
+      latestCompleteRun(merged.slice(0, 3)),
+      getRuns().catch(() => null),
     ]);
     return {
       items,
@@ -172,7 +218,7 @@ export async function getFactoryState(): Promise<FactoryState | null> {
         : null,
       shipped: merged.length,
       lastRun,
-      deploys,
+      runs: recentRuns,
       fetchedAt: new Date().toISOString(),
     };
   } catch (error) {

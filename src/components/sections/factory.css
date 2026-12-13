@@ -1,17 +1,8 @@
-/* The factory section: pipeline stages on one line, with live work marked on its stage. */
+/* The factory section: a condensed pipeline strip and control room, each linking to its full lab page. */
 .factory {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background-color: var(--color-surface);
-}
-
-.factory-stages {
-  padding: 8px 0;
-}
-
-.factory-stage {
-  position: relative;
-  padding: 14px 16px 14px 48px;
 }
 
 .factory-kind-agent {
@@ -23,99 +14,64 @@
 .factory-kind-ship {
   --kind: var(--color-kind-ship);
 }
+.factory-kind-wait {
+  --kind: var(--color-text-dim);
+}
 
-/* Each stage colors its own stretch of the line, so the kinds read at a glance. */
-.factory-stage::before {
+/* Pipeline strip: one line through seven nodes, each stretch in its stage's color. */
+.factory-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-top: 4px;
+}
+
+.factory-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.factory-step::before {
   content: "";
   position: absolute;
-  left: 23px;
-  top: 0;
-  bottom: 0;
-  border-left: 2px solid var(--kind);
+  top: 6px;
+  left: 0;
+  right: 0;
+  border-top: 2px solid var(--kind);
 }
-
-.factory-stage:first-child::before {
-  top: 24px;
+.factory-step:first-child::before {
+  left: 50%;
 }
-
-.factory-stage:last-child::before {
-  bottom: calc(100% - 24px);
+.factory-step:last-child::before {
+  right: 50%;
 }
 
 .factory-node {
-  position: absolute;
-  left: 18px;
-  top: 19px;
-  width: 12px;
-  height: 12px;
+  position: relative;
+  width: 14px;
+  height: 14px;
   border: 2px solid var(--kind);
   border-radius: 50%;
   background-color: color-mix(in srgb, var(--kind) 30%, var(--color-surface));
 }
 
-.factory-stage-live .factory-node {
+.factory-step-live .factory-node {
   border-color: var(--color-accent);
   background-color: var(--color-accent);
   box-shadow: 0 0 0 4px var(--color-accent-glow);
 }
 
-.factory-tag {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background-color: color-mix(in srgb, var(--kind) 12%, var(--color-surface));
-  /* Pulled toward the text color so 12px text clears AA on its own tint. */
-  color: color-mix(in srgb, var(--kind) 80%, var(--color-text));
-  font-family: var(--font-mono);
+.factory-step-name {
+  color: var(--color-text);
   font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-}
-
-.factory-kind-wait {
-  --kind: var(--color-text-dim);
-}
-
-/* Deploys per day: thin bars on a baseline, no axis. */
-.factory-spark {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 28px;
-  max-width: 16rem;
-}
-
-.factory-spark-bar {
-  flex: 1;
-  min-height: 2px;
-  border-radius: 1px;
-  background-color: var(--color-accent);
-}
-
-.factory-spark-zero {
-  background-color: var(--color-border);
-}
-
-/* The last run as one thin bar, split where the time went. */
-.factory-run {
-  display: flex;
-  gap: 2px;
-  height: 6px;
-  max-width: 16rem;
-}
-
-.factory-run-seg {
-  min-width: 3px;
-  flex-basis: 0;
-  border-radius: 1px;
-  background-color: var(--kind);
-}
-
-.factory-loop-icon {
-  color: var(--kind);
+  line-height: 1.2;
+  text-align: center;
 }
 
 .factory-chip {
-  margin-top: 10px;
+  margin-top: 12px;
   padding: 6px 10px;
   border: 1px solid var(--color-accent-ink);
   border-radius: var(--radius-card);
@@ -134,11 +90,68 @@
   color: var(--color-accent-ink);
 }
 
-.factory-loop {
-  padding: 14px 16px 16px 48px;
-  border-top: 1px dashed var(--color-border);
-  background-color: var(--color-surface-2);
-  border-radius: 0 0 var(--radius-card) var(--radius-card);
+/* Key dots: the same colors as the strip, the last-run bar and the run dots, explained in place. */
+.factory-key-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--kind);
+}
+
+.factory-loop-icon {
+  color: var(--kind);
+}
+
+/* Control room: recent runs as dots, oldest first. Colors are for dots only, never text. */
+.factory-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.factory-run-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.factory-run-pass {
+  background-color: var(--color-kind-ship);
+}
+.factory-run-fail {
+  background-color: var(--color-fail);
+}
+.factory-run-running {
+  background-color: var(--color-accent);
+}
+.factory-run-cancelled {
+  background-color: var(--color-border);
+}
+
+.factory-fail-dot {
+  color: var(--color-fail);
+}
+
+.factory-alert {
+  text-decoration: underline;
+  text-decoration-color: var(--color-fail);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+
+/* The last run as one thin bar, split where the time went. */
+.factory-run {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  max-width: 16rem;
+}
+
+.factory-run-seg {
+  min-width: 3px;
+  flex-basis: 0;
+  border-radius: 1px;
+  background-color: var(--kind);
 }
 
 .factory-link {
