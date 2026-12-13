@@ -1,0 +1,24 @@
+:root {
+  --cr-cover-bg: #eef1f4;
+  --cr-cover-label: #b6bec8;
+  --cr-cover-pass: #2f9e5b;
+  --cr-cover-fail: #dc4a4a;
+  --cr-cover-run: #2563eb;
+}
+html.dark {
+  --cr-cover-bg: #151b22;
+  --cr-cover-label: #3a4653;
+  --cr-cover-pass: #4ade80;
+  --cr-cover-fail: #f87171;
+  --cr-cover-run: #60a5fa;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cr-cover-running {
+    animation: cr-cover-pulse 1.6s ease-in-out infinite;
+  }
+}
+@keyframes cr-cover-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
