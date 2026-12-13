@@ -82,6 +82,7 @@ export const stages: Stage[] = [
       "Playwright smoke tests run at 390px and 1280px.",
       "Lighthouse (median of 3 runs) must score performance 80+, accessibility 95+ and SEO 95+. Best practices warns below 90.",
       "A broken-link check runs on / and /lab.",
+      "Agent PRs also run holdout acceptance tests: Playwright checks Claude Opus 5.5 wrote from the issue alone while the build ran. They live in an issue comment the build agent can't read.",
       "A new push clears any earlier would-merge label and cancels pending auto-merge.",
     ],
     extra: {
@@ -115,7 +116,7 @@ export const stages: Stage[] = [
     trigger: "The review agent finishes, or I run the workflow by hand.",
     runner: "A workflow plus a small script, always using the policy file from main so a PR can't loosen its own rules.",
     guardrails: [
-      "Every PR needs green CI, an approving review of the current commit, and not being a draft.",
+      "Every PR needs green CI, passing holdout acceptance tests, an approving review of the current commit, and not being a draft.",
       "Lighthouse can't drop more than the zone's tolerance compared with main.",
     ],
     extra: {

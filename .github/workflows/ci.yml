@@ -44,6 +44,10 @@ jobs:
   checks:
     name: checks
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # read the holdout acceptance tests from the issue
+      issues: read
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -89,6 +93,31 @@ jobs:
 
       - name: Smoke tests (390px + desktop)
         run: bun run test
+
+      # Written from the issue by the acceptance agent and kept out of the branch, so the build agent never sees them.
+      # Never fails CI: `report` turns the result into the `acceptance` status. Output goes to a file, not the log the
+      # fix-up agent reads.
+      - name: Holdout acceptance tests
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'agent/issue-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          issue=${HEAD_REF#agent/issue-}
+          gh api "repos/$GITHUB_REPOSITORY/issues/$issue/comments" --paginate \
+            | jq -rs '[.[][] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- holdout-acceptance -->")))] | last | .body // ""' \
+            | tr -d '\r' | awk '/^````ts$/{f=1; next} /^````$/{f=0} f' > "$RUNNER_TEMP/holdout.spec.ts"
+          mkdir -p holdout
+          echo "$issue" > holdout/issue.txt
+          if [ ! -s "$RUNNER_TEMP/holdout.spec.ts" ]; then
+            echo "No holdout tests on #$issue."
+            exit 0
+          fi
+          mkdir -p tests/holdout
+          cp "$RUNNER_TEMP/holdout.spec.ts" tests/holdout/smoke.spec.ts
+          PLAYWRIGHT_JSON_OUTPUT_NAME=holdout/results.json ./node_modules/.bin/playwright test tests/holdout \
+            --project=mobile --project=desktop --reporter=json > holdout/output.log 2>&1 || true
+          rm -rf tests/holdout
 
       - name: Find changed pages
         id: changed
@@ -138,6 +167,7 @@ jobs:
             screenshots/
             lighthouse/
             playwright-report/
+            holdout/
           if-no-files-found: ignore
           retention-days: 30
 
@@ -155,6 +185,8 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      # the holdout `acceptance` commit status
+      statuses: write
     concurrency:
       group: ci-screenshots-branch
       cancel-in-progress: false
@@ -194,6 +226,22 @@ jobs:
           git -C shots add .
           git -C shots commit -qm "Screenshots for #$PR at ${SHA:0:7}"
           git -C shots push origin HEAD:ci-screenshots
+
+      - name: Holdout acceptance status and comment
+        if: hashFiles('ci-report/holdout/issue.txt') != ''
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          node scripts/ci/acceptance-report.mjs ci-report/holdout "$RUN_URL" acceptance.md > acceptance.json
+          gh api "repos/$REPO/statuses/$SHA" -f context=acceptance -f target_url="$RUN_URL" \
+            -f state="$(jq -r .state acceptance.json)" -f description="$(jq -r .description acceptance.json)" > /dev/null
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- acceptance-result -->")) | .id' | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@acceptance.md > /dev/null
+          else
+            gh pr comment "$PR" --repo "$REPO" --body-file acceptance.md
+          fi
 
       - name: Upsert PR comment
         env:
