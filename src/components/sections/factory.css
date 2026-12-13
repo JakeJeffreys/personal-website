@@ -139,27 +139,6 @@
   text-underline-offset: 6px;
 }
 
-/* Running total of deploys: a stepped line with a faint fill, no axis. */
-.factory-spark {
-  display: block;
-  width: 100%;
-  max-width: 16rem;
-  height: 28px;
-  overflow: visible;
-}
-
-.factory-spark-area {
-  fill: var(--color-accent-glow);
-}
-
-.factory-spark-line {
-  fill: none;
-  stroke: var(--color-accent);
-  stroke-width: 2;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-
 /* The last run as one thin bar, split where the time went. */
 .factory-run {
   display: flex;

@@ -1,7 +1,7 @@
 const REPO = "JakeJeffreys/personal-website";
 const API = `https://api.github.com/repos/${REPO}`;
 // Unauthenticated GitHub allows 60 calls an hour. Live state: 2 calls plus one per open agent PR, every 10 minutes.
-// Plus 1 call for recent workflow runs every 10 minutes, and history (deploys and the last run): 4 to 12 calls, hourly.
+// Plus 1 call for recent workflow runs every 10 minutes, and the last run's history: 3 to 9 calls, hourly.
 const REVALIDATE = 600;
 const HISTORY = 3600;
 
@@ -11,8 +11,6 @@ export type Item = { label: string; title: string; href: string; stage: StageId;
 export type Delivery = { label: string; title: string; href: string; merged: string };
 export type Segment = { kind: "agent" | "check" | "wait" | "ship"; label: string; minutes: number };
 export type Run = { label: string; href: string; segments: Segment[]; minutes: number };
-/** Running total of production deploys at the end of each week, oldest first. Only ever climbs, so quiet weeks read as a plateau. */
-export type Deploys = { cumulative: number[]; total: number; since: string };
 export type Outcome = "pass" | "fail" | "running" | "cancelled";
 export type Runs = {
   recent: { outcome: Outcome; title: string }[];
@@ -26,7 +24,6 @@ export type FactoryState = {
   lastDelivery: Delivery | null;
   shipped: number;
   lastRun: Run | null;
-  deploys: Deploys | null;
   runs: Runs | null;
   fetchedAt: string;
 };
@@ -47,7 +44,6 @@ type CheckRuns = { check_runs: { status: string; conclusion: string | null }[] }
 type IssueEvent = { event: string; created_at: string; label?: { name: string } };
 type Review = { user: { login: string } | null; body: string; submitted_at: string };
 type Comment = { body: string; created_at: string };
-type Deployment = { created_at: string };
 type WorkflowRun = {
   name: string;
   display_title: string;
@@ -145,21 +141,6 @@ async function getRuns(): Promise<Runs> {
   };
 }
 
-async function getDeploys(): Promise<Deploys | null> {
-  const all: Deployment[] = [];
-  for (let page = 1; page <= 3; page++) {
-    const batch = await get<Deployment[]>(`/deployments?environment=Production&per_page=100&page=${page}`, HISTORY);
-    all.push(...batch);
-    if (batch.length < 100) break;
-  }
-  const times = all.map((d) => Date.parse(d.created_at)).sort((a, b) => a - b);
-  if (!times.length) return null;
-  const week = 7 * 86400000;
-  const weeks = Math.floor((Date.now() - times[0]) / week) + 1;
-  const cumulative = Array.from({ length: weeks }, (_, i) => times.filter((t) => t < times[0] + (i + 1) * week).length);
-  return { cumulative, total: times.length, since: new Date(times[0]).toISOString() };
-}
-
 /** Where each piece of live work sits in the pipeline. Returns null if GitHub can't be reached. */
 export async function getFactoryState(): Promise<FactoryState | null> {
   try {
@@ -226,9 +207,8 @@ export async function getFactoryState(): Promise<FactoryState | null> {
       .sort((a, b) => b.merged_at!.localeCompare(a.merged_at!));
     const last = merged[0];
     // History is a nice-to-have: if it fails, the live state still renders.
-    const [lastRun, deploys, recentRuns] = await Promise.all([
+    const [lastRun, recentRuns] = await Promise.all([
       latestCompleteRun(merged.slice(0, 3)),
-      getDeploys().catch(() => null),
       getRuns().catch(() => null),
     ]);
     return {
@@ -238,7 +218,6 @@ export async function getFactoryState(): Promise<FactoryState | null> {
         : null,
       shipped: merged.length,
       lastRun,
-      deploys,
       runs: recentRuns,
       fetchedAt: new Date().toISOString(),
     };

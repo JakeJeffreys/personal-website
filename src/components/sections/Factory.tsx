@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Label, SectionHeading } from "@/components/ui";
-import { getFactoryState, type Deploys, type Run, type Runs, type StageId } from "@/lib/factory";
+import { getFactoryState, type Run, type Runs, type StageId } from "@/lib/factory";
 import "./factory.css";
 
 type Kind = "agent" | "check" | "ship";
@@ -16,34 +16,10 @@ const STAGES: { id: StageId; kind: Kind; name: string; full: string }[] = [
   { id: "prod", kind: "ship", name: "Live", full: "Production check" },
 ];
 
-const month = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" });
 const duration = (m: number) =>
   m < 1 ? "under a minute" : m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`;
-
-/** Running total of deploys since the first one, week by week. The caption carries the numbers. */
-function DeploySparkline({ deploys }: { deploys: Deploys }) {
-  const { cumulative: c, total } = deploys;
-  const w = 100;
-  const h = 28;
-  const x = (i: number) => (c.length > 1 ? (i / (c.length - 1)) * w : w);
-  const y = (n: number) => h - 1 - (n / total) * (h - 2);
-  // Steps, so a quiet week is a flat stretch rather than a slope.
-  const line = c.map((n, i) => (i ? `H${x(i)} V${y(n)}` : `M0 ${y(n)}`)).join(" ");
-  return (
-    <div className="mt-5">
-      <svg className="factory-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
-        <path d={`${line} H${w} V${h} H0 Z`} className="factory-spark-area" />
-        <path d={`${line} H${w}`} className="factory-spark-line" />
-      </svg>
-      <Label className="mt-2 block">
-        {total} production deploys since {month(deploys.since)}
-      </Label>
-    </div>
-  );
-}
 
 /** Where the time went on the last shipped PR, in the same colors as the stages. */
 function KeyDot({ className }: { className: string }) {
@@ -179,7 +155,6 @@ export default async function Factory() {
                   {state.shipped}
                 </p>
                 <Label className="mt-1 block">PRs shipped by agents so far</Label>
-                {state.deploys && state.deploys.total > 0 && <DeploySparkline deploys={state.deploys} />}
               </div>
             )}
 
