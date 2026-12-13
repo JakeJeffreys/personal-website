@@ -14,14 +14,24 @@
   padding: 14px 16px 14px 48px;
 }
 
-/* The line joining the stages, running from the first node to the last. */
+.factory-kind-agent {
+  --kind: var(--color-kind-agent);
+}
+.factory-kind-check {
+  --kind: var(--color-kind-check);
+}
+.factory-kind-ship {
+  --kind: var(--color-kind-ship);
+}
+
+/* Each stage colors its own stretch of the line, so the kinds read at a glance. */
 .factory-stage::before {
   content: "";
   position: absolute;
   left: 23px;
   top: 0;
   bottom: 0;
-  border-left: 2px solid var(--color-border);
+  border-left: 2px solid var(--kind);
 }
 
 .factory-stage:first-child::before {
@@ -38,14 +48,31 @@
   top: 19px;
   width: 12px;
   height: 12px;
-  border: 2px solid var(--color-text-dim);
+  border: 2px solid var(--kind);
   border-radius: 50%;
-  background-color: var(--color-surface);
+  background-color: color-mix(in srgb, var(--kind) 30%, var(--color-surface));
 }
 
 .factory-stage-live .factory-node {
   border-color: var(--color-accent);
   background-color: var(--color-accent);
+  box-shadow: 0 0 0 4px var(--color-accent-glow);
+}
+
+.factory-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--kind) 12%, var(--color-surface));
+  /* Pulled toward the text color so 12px text clears AA on its own tint. */
+  color: color-mix(in srgb, var(--kind) 80%, var(--color-text));
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.factory-loop-icon {
+  color: var(--kind);
 }
 
 .factory-chip {
