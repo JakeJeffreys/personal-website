@@ -16,6 +16,10 @@ gh api "repos/$repo/pulls/$pr/files" --paginate --jq '.[] | {filename, additions
 checks=$(gh api "repos/$repo/commits/$sha/check-runs?check_name=checks" \
   --jq '.check_runs | sort_by(.completed_at) | last | .conclusion // "missing"')
 
+# Combined status lists the latest status per context.
+acceptance=$(gh api "repos/$repo/commits/$sha/status" \
+  --jq '[.statuses[] | select(.context == "acceptance")][0].state // "missing"')
+
 review=$(gh api "repos/$repo/pulls/$pr/reviews" --paginate \
   --jq '.[] | select(.user.login == "github-actions[bot]") | .body' \
   | grep -oE 'review-agent verdict=[a-z_]+ sha=[0-9a-f]+' | tail -1 || true)
@@ -40,6 +44,7 @@ jq -n \
   --slurpfile pr "$out/pr.json" \
   --slurpfile files "$out/files.json" \
   --arg checks "$checks" \
+  --arg acceptance "$acceptance" \
   --arg review "$review" \
   --argjson prScores "$(scores "$out/pr-report")" \
   --argjson baseScores "$(scores "$out/base-report")" \
@@ -51,6 +56,7 @@ jq -n \
     base: $pr[0].baseRefName,
     files: $files[0],
     checks: $checks,
+    acceptance: $acceptance,
     review: (if $review == "" then null
              else ($review | capture("verdict=(?<verdict>[a-z_]+) sha=(?<sha>[0-9a-f]+)")) end),
     lighthouse: {pr: $prScores, base: $baseScores}

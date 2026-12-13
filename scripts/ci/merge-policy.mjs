@@ -29,6 +29,13 @@ if (ctx.state !== "OPEN") blockers.push(`PR is ${ctx.state.toLowerCase()}`);
 if (ctx.base !== "main") blockers.push(`PR targets ${ctx.base}, not main`);
 if (ctx.draft) blockers.push("PR is a draft");
 if (ctx.checks !== "success") blockers.push(`CI \`checks\` is ${ctx.checks} on this commit`);
+if (ctx.acceptance !== "success") {
+  blockers.push(
+    ctx.acceptance === "missing"
+      ? "No holdout acceptance result (only agent PRs get one)"
+      : `Holdout acceptance tests: ${ctx.acceptance}`
+  );
+}
 
 if (!ctx.review) blockers.push("No review agent verdict yet");
 else if (!ctx.sha.startsWith(ctx.review.sha)) blockers.push("The review agent's verdict is for an older commit");
@@ -89,7 +96,7 @@ const heading =
 const out = ["<!-- merge-policy -->", heading, ""];
 if (blockers.length) out.push(...blockers.map((b) => `- ${b}`), "");
 out.push("<details><summary>How this was decided</summary>", "");
-out.push(`- Commit: \`${ctx.sha.slice(0, 7)}\`, CI \`${ctx.checks}\`, review ${ctx.review ? `${ctx.review.verdict} @ \`${ctx.review.sha.slice(0, 7)}\`` : "none"}`);
+out.push(`- Commit: \`${ctx.sha.slice(0, 7)}\`, CI \`${ctx.checks}\`, holdout \`${ctx.acceptance}\`, review ${ctx.review ? `${ctx.review.verdict} @ \`${ctx.review.sha.slice(0, 7)}\`` : "none"}`);
 out.push(`- Zones: ${[...touched.entries()].map(([name, t]) => `${name} (${t.count} file${t.count === 1 ? "" : "s"})`).join(", ") || "none"}${protectedFiles.length ? `, plus ${protectedFiles.length} protected` : ""}`);
 out.push(`- Size: ${lines} lines (limit ${maxLines})`, `- Lighthouse tolerance: ${tolerance} points`);
 const changed = deltas.filter((d) => d.delta !== 0);
