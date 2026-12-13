@@ -30,7 +30,8 @@ scores() {
 # Filter on conclusion with jq: `gh run list --status success --commit` sometimes returns nothing.
 pr_run=$(gh run list --repo "$repo" --workflow CI --commit "$sha" --limit 20 --json databaseId,conclusion \
   --jq '[.[] | select(.conclusion == "success")][0].databaseId // empty')
-base_run=$(gh run list --repo "$repo" --workflow CI --branch main --event push --limit 20 --json databaseId,conclusion \
+# No --event filter: after an auto-merge the merge gate dispatches main's CI instead of a push running it.
+base_run=$(gh run list --repo "$repo" --workflow CI --branch main --limit 20 --json databaseId,conclusion \
   --jq '[.[] | select(.conclusion == "success")][0].databaseId // empty')
 [ -n "$pr_run" ] && download_report "$pr_run" "$out/pr-report"
 [ -n "$base_run" ] && download_report "$base_run" "$out/base-report"
