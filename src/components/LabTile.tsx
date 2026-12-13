@@ -35,7 +35,16 @@ function FallbackCover({ slug }: { slug: string }) {
 }
 
 /** One tile for /lab and the homepage: house-style frame, experiment-styled decorative cover on top. */
-export default function LabTile({ exp, headingLevel }: { exp: Experiment; headingLevel: "h2" | "h3" }) {
+export default function LabTile({
+  exp,
+  headingLevel,
+  showDate = true,
+}: {
+  exp: Experiment;
+  headingLevel: "h2" | "h3";
+  // The homepage leaves dates off so a quiet stretch doesn't read as an abandoned site.
+  showDate?: boolean;
+}) {
   const Heading = headingLevel;
   const Cover = covers[exp.slug];
   return (
@@ -51,9 +60,11 @@ export default function LabTile({ exp, headingLevel }: { exp: Experiment; headin
           <p className="flex-1 text-sm leading-6" style={{ color: "var(--color-text-muted)" }}>
             {exp.blurb}
           </p>
-          <time dateTime={exp.added}>
-            <Label tone="dim">{exp.added.slice(0, 10)}</Label>
-          </time>
+          {showDate && (
+            <time dateTime={exp.added}>
+              <Label tone="dim">{exp.added.slice(0, 10)}</Label>
+            </time>
+          )}
         </div>
       </Link>
     </Card>
