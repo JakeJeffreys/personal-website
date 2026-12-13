@@ -1,25 +1,25 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { Label, SectionHeading } from "@/components/ui";
-import { getFactoryState, type Car, type FloorId } from "@/lib/factory";
+import { getFactoryState, type Item, type StageId } from "@/lib/factory";
 import "./factory.css";
 
-type Floor = { id: FloorId; level: number; tag: string; name: string; does: string; exposed: string };
+type Stage = { id: StageId; step: number; name: string; does: string; detail: string };
 
-// Top to bottom, as drawn. Facts come from .github/workflows/*, merge-policy.yml and CLAUDE.md.
-const FLOORS: Floor[] = [
-  { id: "prod", level: 7, tag: "Roof", name: "Production check", does: "Smoke tests run against the live site, then the issue closes with links.", exposed: "fails → needs-jake + rollback PR" },
-  { id: "deploy", level: 6, tag: "L6", name: "Deploy", does: "Vercel ships main to production.", exposed: "preview per PR · instant rollback" },
-  { id: "gate", level: 5, tag: "L5", name: "Merge gate", does: "merge-policy.yml, read from main, decides. Lab PRs merge themselves; the rest wait for me.", exposed: "zones · line budgets · Lighthouse tolerance" },
-  { id: "review", level: 4, tag: "L4", name: "Review agent", does: "A different model checks the PR against the issue and the screenshots.", exposed: "claude-opus-5-5 · no edit tools · max 3 rounds" },
-  { id: "inspect", level: 3, tag: "L3", name: "Inspection", does: "Lint, types, build, smoke tests at 390 and 1280px, Lighthouse, links, and holdout tests the builder never saw.", exposed: "perf 80+ · a11y 95+ · SEO 95+" },
-  { id: "build", level: 2, tag: "L2", name: "Build agent", does: "Writes the change on its own branch and opens a PR.", exposed: "claude-sonnet-5-5 · 75 turns · one exact git push" },
-  { id: "intake", level: 1, tag: "L1", name: "Intake", does: "I file an idea from my phone. The spec agent turns it into checkable criteria.", exposed: "claude-opus-5-5 · read-only · owner-only" },
-  { id: "plant", level: 0, tag: "B1", name: "Plant room", does: "Every Monday the retro agent reads the week's PRs and proposes rules for repeated misses.", exposed: "CLAUDE.md + merge-policy.yml: the building code" },
+// Last stage first, so work flows up. Facts come from .github/workflows/*, merge-policy.yml and CLAUDE.md.
+const STAGES: Stage[] = [
+  { id: "prod", step: 7, name: "Production check", does: "Smoke tests run against the live site, then the issue closes with links.", detail: "fails → needs-jake + rollback PR" },
+  { id: "deploy", step: 6, name: "Deploy", does: "Vercel ships main to production.", detail: "preview per PR · instant rollback" },
+  { id: "gate", step: 5, name: "Merge gate", does: "merge-policy.yml, read from main, decides. Lab PRs merge themselves; the rest wait for me.", detail: "zones · line budgets · Lighthouse tolerance" },
+  { id: "review", step: 4, name: "Review agent", does: "A different model checks the PR against the issue and the screenshots.", detail: "claude-opus-5-5 · no edit tools · max 3 rounds" },
+  { id: "inspect", step: 3, name: "Inspection", does: "Lint, types, build, smoke tests at 390 and 1280px, Lighthouse, links, and holdout tests the builder never saw.", detail: "perf 80+ · a11y 95+ · SEO 95+" },
+  { id: "build", step: 2, name: "Build agent", does: "Writes the change on its own branch and opens a PR.", detail: "claude-sonnet-5-5 · 75 turns · one exact git push" },
+  { id: "spec", step: 1, name: "Spec agent", does: "I file an idea from my phone. The spec agent turns it into checkable criteria.", detail: "claude-opus-5-5 · read-only · owner-only" },
+  { id: "loop", step: 0, name: "Learning loop", does: "Every Monday the retro agent reads the week's PRs and proposes rules for repeated misses.", detail: "CLAUDE.md · merge-policy.yml" },
 ];
 
-// Risers, left to right. `taps` are the levels where a pipe connects to a floor.
-const PIPES = [
+// Flow lines, left to right. `taps` are the steps where a flow connects to a stage.
+const FLOWS = [
   { id: "lessons", name: "lessons", note: "back into the rules", from: 0, to: 7, taps: [0, 2, 7] },
   { id: "spec", name: "specs", note: "issues and criteria", from: 1, to: 4, taps: [1, 2, 3, 4] },
   { id: "code", name: "code", note: "branches and commits", from: 2, to: 6, taps: [2, 3, 4, 5, 6] },
@@ -31,17 +31,17 @@ const date = (iso: string) =>
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" });
 
-function Risers({ level }: { level: number }) {
+function Flows({ step }: { step: number }) {
   return (
-    <div className="factory-risers" aria-hidden="true">
-      {PIPES.map((p, i) => {
-        if (level < p.from || level > p.to) return null;
+    <div className="factory-flows" aria-hidden="true">
+      {FLOWS.map((f, i) => {
+        if (step < f.from || step > f.to) return null;
         const style = { "--i": i } as CSSProperties;
         return (
-          <span key={p.id} className={`factory-pipe factory-pipe-${p.id}`} style={style}>
-            {level < p.to && <span className="factory-run factory-run-up" />}
-            {level > p.from && <span className="factory-run factory-run-down" />}
-            {(p.taps as readonly number[]).includes(level) && <span className="factory-tap" />}
+          <span key={f.id} className={`factory-flow factory-flow-${f.id}`} style={style}>
+            {step < f.to && <span className="factory-run factory-run-up" />}
+            {step > f.from && <span className="factory-run factory-run-down" />}
+            {(f.taps as readonly number[]).includes(step) && <span className="factory-tap" />}
           </span>
         );
       })}
@@ -49,15 +49,15 @@ function Risers({ level }: { level: number }) {
   );
 }
 
-function Shaft({ floor, cars, parked }: { floor: Floor; cars: Car[]; parked: string | null }) {
-  if (floor.id === "plant") return <div className="factory-shaft-end" aria-hidden="true" />;
-  const label = cars[0]?.label ?? parked;
+function Marker({ items, done }: { items: Item[]; done: string | null }) {
+  const label = items[0]?.label ?? done;
   return (
-    <div className="factory-shaft" aria-hidden="true">
+    <div className="factory-markers" aria-hidden="true">
       {label && (
-        <span className={cars.length ? "factory-cab" : "factory-cab factory-cab-parked"}>
+        <span className={items.length ? "factory-marker" : "factory-marker factory-marker-done"}>
+          {items.length ? <span className="factory-dot">● </span> : "✓ "}
           {label}
-          {cars.length > 1 && <span className="factory-cab-more">+{cars.length - 1}</span>}
+          {items.length > 1 && <span className="factory-marker-more">+{items.length - 1}</span>}
         </span>
       )}
     </div>
@@ -66,70 +66,69 @@ function Shaft({ floor, cars, parked }: { floor: Floor; cars: Car[]; parked: str
 
 export default async function Factory() {
   const state = await getFactoryState();
-  const cars = state?.cars ?? [];
+  const items = state?.items ?? [];
   const last = state?.lastDelivery ?? null;
 
   return (
     <section id="factory" className="px-6 py-16">
       <div className="mx-auto max-w-5xl">
-        <SectionHeading title="The factory, walls off" eyebrow="how this site gets built" />
+        <SectionHeading title="The factory, exposed" eyebrow="how this site gets built" />
 
         <div className="grid gap-10 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
           <div className="flex flex-col gap-6">
             <p className="text-base leading-7" style={{ color: "var(--color-text-muted)" }}>
               Most changes here start as an issue I file from my phone and are built by AI agents in a pipeline I
-              designed. Like a building that wears its ducts on the outside, this is that pipeline with the walls off:
-              each floor is a stage, the pipes carry what flows between them, and the glass lift shows what&apos;s in
-              the building right now.
+              designed. This is that pipeline with nothing hidden: every stage, what runs it, what flows between stages,
+              and what&apos;s moving through it right now.
             </p>
 
             <ul className="flex flex-col gap-2" aria-label="Legend">
-              {PIPES.map((p) => (
-                <li key={p.id} className="flex items-center gap-3">
-                  <span className={`factory-swatch factory-pipe-${p.id}`} aria-hidden="true" />
+              {FLOWS.map((f) => (
+                <li key={f.id} className="flex items-center gap-3">
+                  <span className={`factory-swatch factory-flow-${f.id}`} aria-hidden="true" />
                   <Label>
-                    <span style={{ color: "var(--color-text)" }}>{p.name}</span> · {p.note}
+                    <span style={{ color: "var(--color-text)" }}>{f.name}</span> · {f.note}
                   </Label>
                 </li>
               ))}
               <li className="flex items-center gap-3">
-                <span className="factory-swatch factory-swatch-lift" aria-hidden="true" />
+                <span className="factory-swatch factory-swatch-live" aria-hidden="true" />
                 <Label>
-                  <span style={{ color: "var(--color-text)" }}>lift</span> · live work, from GitHub
+                  <span style={{ color: "var(--color-text)" }}>live</span> · work in progress, from GitHub
                 </Label>
               </li>
             </ul>
 
             <div aria-live="polite">
               <Label tone="accent" className="mb-2 block uppercase tracking-[0.14em]">
-                in the building
+                in progress
               </Label>
               {!state ? (
                 <p className="text-sm leading-6" style={{ color: "var(--color-text-muted)" }}>
-                  Live status is unavailable right now. The building is still standing.
+                  Live status is unavailable right now.
                 </p>
-              ) : cars.length ? (
+              ) : items.length ? (
                 <ul className="flex flex-col gap-2 text-sm leading-6">
-                  {cars.map((c) => (
-                    <li key={c.label}>
-                      <a href={c.href} className="factory-link font-mono">
-                        {c.label}
+                  {items.map((it) => (
+                    <li key={it.label}>
+                      <a href={it.href} className="factory-link font-mono">
+                        {it.label}
                       </a>{" "}
-                      <span style={{ color: "var(--color-text)" }}>{c.title}</span>
+                      <span style={{ color: "var(--color-text)" }}>{it.title}</span>
                       <span style={{ color: "var(--color-text-muted)" }}>
                         {" "}
-                        · {c.status}, {FLOORS.find((f) => f.id === c.floor)?.name}
+                        · {it.status}, {STAGES.find((s) => s.id === it.stage)?.name}
                       </span>
                     </li>
                   ))}
                 </ul>
               ) : (
                 <p className="text-sm leading-6" style={{ color: "var(--color-text-muted)" }}>
-                  Quiet right now.
+                  Nothing right now.
                   {last && (
                     <>
                       {" "}
-                      Last delivery:{" "}
+                      Last shipped:{" "}
                       <a href={last.href} className="factory-link font-mono">
                         {last.label}
                       </a>{" "}
@@ -160,34 +159,30 @@ export default async function Factory() {
             </ul>
           </div>
 
-          <ol className="factory-building" aria-label="The pipeline, drawn as a building, roof first">
-            {FLOORS.map((f) => {
-              const here = cars.filter((c) => c.floor === f.id);
-              const parked = !cars.length && f.id === "prod" && last ? last.label : null;
+          <ol className="factory-stages" aria-label="Pipeline stages, last stage first">
+            {STAGES.map((s) => {
+              const here = items.filter((it) => it.stage === s.id);
+              const done = !items.length && s.id === "prod" && last ? last.label : null;
               return (
-                <li key={f.id} className={`factory-floor factory-floor-${f.id}`}>
-                  <Risers level={f.level} />
-                  <div className="factory-room">
-                    <p className="font-mono text-xs" style={{ color: "var(--color-text-dim)" }}>
-                      {f.tag}
-                      {here.length > 0 && (
-                        <span className="factory-here">
-                          {" "}
-                          · {here.map((c) => `${c.label} ${c.status}`).join(", ")}
-                        </span>
-                      )}
-                    </p>
-                    <h3 className="mt-1 text-base font-semibold tracking-tight" style={{ color: "var(--color-text)" }}>
-                      {f.name}
+                <li key={s.id} className={`factory-stage factory-stage-${s.id}`}>
+                  <Flows step={s.step} />
+                  <div className="factory-body">
+                    {here.length > 0 && (
+                      <p className="factory-here font-mono text-xs">
+                        {here.map((it) => `${it.label} ${it.status}`).join(", ")}
+                      </p>
+                    )}
+                    <h3 className="text-base font-semibold tracking-tight" style={{ color: "var(--color-text)" }}>
+                      {s.name}
                     </h3>
                     <p className="mt-1 text-sm leading-6" style={{ color: "var(--color-text-muted)" }}>
-                      {f.does}
+                      {s.does}
                     </p>
                     <p className="mt-2 font-mono text-xs leading-5" style={{ color: "var(--color-text-dim)" }}>
-                      {f.exposed}
+                      {s.detail}
                     </p>
                   </div>
-                  <Shaft floor={f} cars={here} parked={parked} />
+                  <Marker items={here} done={done} />
                 </li>
               );
             })}

@@ -3,11 +3,11 @@ const API = `https://api.github.com/repos/${REPO}`;
 // Unauthenticated GitHub allows 60 calls an hour; this is 2 calls plus one per open agent PR, every 10 minutes.
 const REVALIDATE = 600;
 
-export type FloorId = "plant" | "intake" | "build" | "inspect" | "review" | "gate" | "deploy" | "prod";
+export type StageId = "loop" | "spec" | "build" | "inspect" | "review" | "gate" | "deploy" | "prod";
 
-export type Car = { label: string; title: string; href: string; floor: FloorId; status: string };
+export type Item = { label: string; title: string; href: string; stage: StageId; status: string };
 export type Delivery = { label: string; title: string; href: string; merged: string };
-export type FactoryState = { cars: Car[]; lastDelivery: Delivery | null; shipped: number; fetchedAt: string };
+export type FactoryState = { items: Item[]; lastDelivery: Delivery | null; shipped: number; fetchedAt: string };
 
 type Label = { name: string };
 type Issue = { number: number; title: string; html_url: string; labels: Label[]; pull_request?: unknown };
@@ -44,7 +44,7 @@ export async function getFactoryState(): Promise<FactoryState | null> {
     const agent = pulls.filter((p) => p.head.ref.startsWith("agent/issue-"));
     const openIssues = new Map(issues.filter((i) => !i.pull_request).map((i) => [i.number, i]));
     const placed = new Set<number>();
-    const cars: Car[] = [];
+    const items: Item[] = [];
 
     const open = agent.filter((p) => p.state === "open").slice(0, 4);
     const runs = await Promise.all(
@@ -58,7 +58,7 @@ export async function getFactoryState(): Promise<FactoryState | null> {
     open.forEach((p, i) => {
       const labels = names(p.labels);
       const run = runs[i];
-      const [floor, status]: [FloorId, string] = labels.includes("needs-jake")
+      const [stage, status]: [StageId, string] = labels.includes("needs-jake")
         ? ["gate", "waiting for me"]
         : labels.includes("would-merge")
           ? ["gate", "cleared to merge"]
@@ -67,7 +67,7 @@ export async function getFactoryState(): Promise<FactoryState | null> {
             : run.conclusion === "success"
               ? ["review", "in review"]
               : ["build", "fixing a CI failure"];
-      cars.push({ label: `#${p.number}`, title: p.title, href: p.html_url, floor, status });
+      items.push({ label: `#${p.number}`, title: p.title, href: p.html_url, stage, status });
       const issue = issueOf(p);
       if (issue) placed.add(issue);
     });
@@ -78,21 +78,21 @@ export async function getFactoryState(): Promise<FactoryState | null> {
       const issue = issueOf(p);
       if (!p.merged_at || !issue || placed.has(issue) || !openIssues.has(issue)) continue;
       if (new Date(p.merged_at).getTime() < dayAgo) continue;
-      cars.push({ label: `#${p.number}`, title: p.title, href: p.html_url, floor: "prod", status: "checking production" });
+      items.push({ label: `#${p.number}`, title: p.title, href: p.html_url, stage: "prod", status: "checking production" });
       placed.add(issue);
     }
 
     for (const issue of openIssues.values()) {
       if (placed.has(issue.number)) continue;
       const labels = names(issue.labels);
-      const floor: FloorId | null = labels.includes("build") ? "build" : labels.includes("idea") ? "intake" : null;
-      if (!floor) continue;
+      const stage: StageId | null = labels.includes("build") ? "build" : labels.includes("idea") ? "spec" : null;
+      if (!stage) continue;
       const status = labels.includes("needs-jake")
         ? "waiting for me"
-        : floor === "build"
+        : stage === "build"
           ? "being built"
           : "being specced";
-      cars.push({ label: `#${issue.number}`, title: issue.title, href: issue.html_url, floor, status });
+      items.push({ label: `#${issue.number}`, title: issue.title, href: issue.html_url, stage, status });
     }
 
     const merged = agent
@@ -100,7 +100,7 @@ export async function getFactoryState(): Promise<FactoryState | null> {
       .sort((a, b) => b.merged_at!.localeCompare(a.merged_at!));
     const last = merged[0];
     return {
-      cars,
+      items,
       lastDelivery: last
         ? { label: `#${last.number}`, title: last.title, href: last.html_url, merged: last.merged_at! }
         : null,
