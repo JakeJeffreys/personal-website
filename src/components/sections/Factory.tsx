@@ -159,6 +159,7 @@ export default async function Factory() {
 
             {state?.lastRun && <LastRun run={state.lastRun} />}
 
+
             <p className="flex flex-wrap gap-x-5 font-mono text-sm">
               <Link href="/lab/pipeline-stats" className="factory-link inline-flex min-h-11 items-center">
                 pipeline stats →
@@ -184,7 +185,7 @@ export default async function Factory() {
                           {s.name}
                         </p>
                         {/* Phones get names only; /lab/pipeline has the detail. */}
-                        <p className="mt-0.5 hidden text-sm leading-5 sm:block" style={{ color: "var(--color-text-muted)" }}>
+                        <p className="factory-does hidden text-sm leading-5 sm:block" style={{ color: "var(--color-text-muted)" }}>
                           {s.does}
                         </p>
                         {here.map((it) => (
@@ -234,15 +235,20 @@ export default async function Factory() {
               </div>
             </div>
 
-            {state?.runs && <ControlRoom runs={state.runs} waiting={items.filter((it) => it.status === "waiting for me").length} />}
-
-            {state && (
-              <Label tone="dim" className="block">
-                checked {time(state.fetchedAt)} UTC
-              </Label>
-            )}
           </div>
         </div>
+
+        {/* Full width under both columns: the story and the pipeline rail end at about the same height. */}
+        {state?.runs && (
+          <div className="mt-4">
+            <ControlRoom runs={state.runs} waiting={items.filter((it) => it.status === "waiting for me").length} />
+          </div>
+        )}
+        {state && (
+          <Label tone="dim" className="mt-4 block">
+            checked {time(state.fetchedAt)} UTC
+          </Label>
+        )}
       </div>
     </section>
   );

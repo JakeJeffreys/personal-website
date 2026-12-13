@@ -27,9 +27,22 @@
   position: relative;
   padding: 6px 0 8px 28px;
 }
+/* From 640px the description sits beside the name, so the rail stays about as tall as the column next to it. */
 @media (min-width: 640px) {
   .factory-stage {
-    padding-bottom: 12px;
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    column-gap: 12px;
+    padding-bottom: 10px;
+  }
+  .factory-stage > :not(.factory-node) {
+    grid-column: 2;
+  }
+  .factory-stage > p:first-of-type {
+    grid-column: 1;
+  }
+  .factory-does {
+    grid-row: 1;
   }
 }
 
