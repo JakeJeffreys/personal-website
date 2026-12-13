@@ -1,0 +1,155 @@
+/* Run outcomes. Used for dots and borders only, never text. */
+:root {
+  --cr-pass: #15803d;
+  --cr-fail: #dc2626;
+  --cr-cancelled: #a1a1aa;
+}
+html.dark {
+  --cr-pass: #4ade80;
+  --cr-fail: #f87171;
+  --cr-cancelled: #52525b;
+}
+
+.cr-dot {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.cr-pass {
+  background-color: var(--cr-pass);
+}
+.cr-fail {
+  background-color: var(--cr-fail);
+}
+.cr-cancelled {
+  background-color: var(--cr-cancelled);
+}
+.cr-pending {
+  border: 1.5px solid var(--color-text-dim);
+}
+.cr-running {
+  background-color: var(--color-accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cr-running {
+    animation: cr-pulse 1.6s ease-in-out infinite;
+  }
+}
+@keyframes cr-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.cr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px 1px 5px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.cr-attention {
+  padding: 14px 16px;
+  border: 1px solid var(--cr-fail);
+  border-left-width: 4px;
+  border-radius: var(--radius-card);
+  background-color: var(--color-surface);
+}
+
+.cr-alert-text {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-decoration-color: var(--cr-fail);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+
+/* Stage board: a column per stage on wide screens; on phones, only the stages with work in them. */
+.cr-board {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 640px) {
+  .cr-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Wide screens: one row, stages with work get the room, empty ones shrink to a short header. */
+@media (min-width: 1024px) {
+  .cr-board {
+    display: flex;
+    align-items: flex-start;
+  }
+  .cr-stage {
+    flex: 3 1 0;
+    min-width: 0;
+  }
+  .cr-stage-empty {
+    flex: 1 1 0;
+  }
+}
+@media (max-width: 1023px) {
+  .cr-stage-empty {
+    display: none;
+  }
+}
+
+.cr-stage {
+  padding: 10px 10px 12px;
+  border: 1px solid var(--color-border);
+  border-top: 3px solid var(--kind);
+  border-radius: var(--radius-card);
+  background-color: var(--color-surface);
+}
+
+.cr-card {
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background-color: var(--color-background);
+}
+.cr-card-alert {
+  border-color: var(--cr-fail);
+}
+
+/* Workflow rows: name, recent runs oldest to newest, then the latest. */
+.cr-workflow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-auto-flow: dense;
+  gap: 6px 12px;
+  align-items: center;
+  padding: 10px 14px;
+}
+.cr-workflow .cr-dots {
+  grid-column: 1 / -1;
+}
+@media (min-width: 640px) {
+  .cr-workflow {
+    grid-template-columns: 11rem minmax(0, 1fr) auto;
+  }
+  .cr-workflow .cr-dots {
+    grid-column: auto;
+  }
+}
+
+.cr-kind {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background-color: var(--kind);
+}
+
+.cr-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
