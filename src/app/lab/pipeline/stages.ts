@@ -161,6 +161,13 @@ export const stages: Stage[] = [
     trigger: "The production check passes.",
     runner: "The same Production check workflow.",
     guardrails: ["It comments the live URLs on the issue, then closes it as completed."],
+    extra: {
+      heading: "Then, every Monday",
+      items: [
+        "The retro agent reads the week's merged agent PRs: ship's logs, review findings and my /revise comments.",
+        "When a miss repeats, it opens a PR with the CLAUDE.md rule that would have prevented it. I decide whether it lands.",
+      ],
+    },
   },
 ];
 
