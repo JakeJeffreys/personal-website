@@ -1,4 +1,5 @@
-import { Github, Linkedin, Mail } from "lucide-react";
+import Link from "next/link";
+import { GitBranch, Github, Linkedin, Mail } from "lucide-react";
 
 const links = [
   { label: "Email", href: "mailto:njjeffreys@gmail.com", Icon: Mail },
@@ -31,6 +32,16 @@ export default function SiteFooter() {
               </a>
             </li>
           ))}
+          <li>
+            <Link
+              href="/lab/pipeline"
+              className="inline-flex min-h-11 items-center gap-2 underline-offset-4 hover:underline"
+              style={{ color: "var(--color-text)" }}
+            >
+              <GitBranch className="h-4 w-4" style={{ color: "var(--color-accent-ink)" }} aria-hidden="true" />
+              How this site is built
+            </Link>
+          </li>
         </ul>
       </div>
     </footer>
