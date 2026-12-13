@@ -1,0 +1,109 @@
+/* The factory section: pipeline stages on one line, with live work marked on its stage. */
+.factory {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background-color: var(--color-surface);
+}
+
+.factory-stages {
+  padding: 8px 0;
+}
+
+.factory-stage {
+  position: relative;
+  padding: 14px 16px 14px 48px;
+}
+
+.factory-kind-agent {
+  --kind: var(--color-kind-agent);
+}
+.factory-kind-check {
+  --kind: var(--color-kind-check);
+}
+.factory-kind-ship {
+  --kind: var(--color-kind-ship);
+}
+
+/* Each stage colors its own stretch of the line, so the kinds read at a glance. */
+.factory-stage::before {
+  content: "";
+  position: absolute;
+  left: 23px;
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid var(--kind);
+}
+
+.factory-stage:first-child::before {
+  top: 24px;
+}
+
+.factory-stage:last-child::before {
+  bottom: calc(100% - 24px);
+}
+
+.factory-node {
+  position: absolute;
+  left: 18px;
+  top: 19px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--kind);
+  border-radius: 50%;
+  background-color: color-mix(in srgb, var(--kind) 30%, var(--color-surface));
+}
+
+.factory-stage-live .factory-node {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  box-shadow: 0 0 0 4px var(--color-accent-glow);
+}
+
+.factory-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--kind) 12%, var(--color-surface));
+  /* Pulled toward the text color so 12px text clears AA on its own tint. */
+  color: color-mix(in srgb, var(--kind) 80%, var(--color-text));
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.factory-loop-icon {
+  color: var(--kind);
+}
+
+.factory-chip {
+  margin-top: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-accent-ink);
+  border-radius: var(--radius-card);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.factory-chip-done {
+  border-color: var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.factory-dot {
+  color: var(--color-accent-ink);
+}
+
+.factory-loop {
+  padding: 14px 16px 16px 48px;
+  border-top: 1px dashed var(--color-border);
+  background-color: var(--color-surface-2);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+
+.factory-link {
+  color: var(--color-accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
