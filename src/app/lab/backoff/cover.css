@@ -1,0 +1,22 @@
+:root {
+  --backoff-cover-bg: #f6ede2;
+  --backoff-cover-bar: #c0662a;
+  --backoff-cover-cap: #7a4a2a;
+  --backoff-cover-base: #d9c3ab;
+}
+html.dark {
+  --backoff-cover-bg: #2a1d14;
+  --backoff-cover-bar: #f0995a;
+  --backoff-cover-cap: #e2c4a6;
+  --backoff-cover-base: #5a4332;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .backoff-cover-bar {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    transition: transform 250ms ease-out;
+  }
+  [data-lab-tile]:is(:hover, :focus-visible) .backoff-cover-bar {
+    transform: scaleY(0.9);
+  }
+}
