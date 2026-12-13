@@ -14,7 +14,7 @@ export default function FeaturedLab() {
   return (
     <section id="lab" className="px-6 py-16">
       <div className="mx-auto max-w-5xl">
-        <SectionHeading title="Fresh from the lab" eyebrow="newest experiments" />
+        <SectionHeading title="From the lab" eyebrow="experiments" />
 
         {featured.length === 0 ? (
           <p className="font-mono text-sm" style={{ color: "var(--color-text-dim)" }}>
@@ -24,7 +24,7 @@ export default function FeaturedLab() {
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {featured.map((exp) => (
               <li key={exp.slug}>
-                <LabTile exp={exp} headingLevel="h3" />
+                <LabTile exp={exp} headingLevel="h3" showDate={false} />
               </li>
             ))}
           </ul>
