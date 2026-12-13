@@ -16,31 +16,41 @@ const STAGES: { id: StageId; kind: Kind; name: string; full: string }[] = [
   { id: "prod", kind: "ship", name: "Live", full: "Production check" },
 ];
 
-const date = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const month = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" });
 const duration = (m: number) =>
   m < 1 ? "under a minute" : m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`;
 
-/** One bar per day, oldest first. The caption carries the numbers, so the bars stay unlabelled. */
+/** Running total of deploys since the first one, week by week. The caption carries the numbers. */
 function DeploySparkline({ deploys }: { deploys: Deploys }) {
-  const max = Math.max(...deploys.perDay, 1);
+  const { cumulative: c, total } = deploys;
+  const w = 100;
+  const h = 28;
+  const x = (i: number) => (c.length > 1 ? (i / (c.length - 1)) * w : w);
+  const y = (n: number) => h - 1 - (n / total) * (h - 2);
+  // Steps, so a quiet week is a flat stretch rather than a slope.
+  const line = c.map((n, i) => (i ? `H${x(i)} V${y(n)}` : `M0 ${y(n)}`)).join(" ");
   return (
     <div className="mt-5">
-      <div className="factory-spark" aria-hidden="true">
-        {deploys.perDay.map((n, i) => (
-          <span key={i} className={n ? "factory-spark-bar" : "factory-spark-bar factory-spark-zero"} style={{ height: n ? `${Math.max((n / max) * 100, 12)}%` : undefined }} />
-        ))}
-      </div>
-      <Label className="mt-2 block">{deploys.total} production deploys · last 30 days</Label>
+      <svg className="factory-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
+        <path d={`${line} H${w} V${h} H0 Z`} className="factory-spark-area" />
+        <path d={`${line} H${w}`} className="factory-spark-line" />
+      </svg>
+      <Label className="mt-2 block">
+        {total} production deploys since {month(deploys.since)}
+      </Label>
     </div>
   );
 }
 
 /** Where the time went on the last shipped PR, in the same colors as the stages. */
+function KeyDot({ className }: { className: string }) {
+  return <span className={`factory-key-dot ${className}`} aria-hidden="true" />;
+}
+
 function LastRun({ run }: { run: Run }) {
-  const wait = run.segments.find((s) => s.kind === "wait")?.minutes ?? 0;
   return (
     <div>
       <div className="factory-run" aria-hidden="true">
@@ -58,13 +68,17 @@ function LastRun({ run }: { run: Run }) {
         <a href={run.href} className="factory-link font-mono">
           {run.label}
         </a>{" "}
-        went from build label to live in {duration(run.minutes)}
-        {wait >= 1 ? `, ${duration(wait)} of it waiting for me` : ""}.
-        <span className="sr-only">
-          {" "}
-          {run.segments.map((s) => `${s.label}: ${duration(s.minutes)}`).join(", ")}.
-        </span>
+        went from build label to live in {duration(run.minutes)}.
       </p>
+      {/* The breakdown doubles as the bar's key: each color sits next to its own number. */}
+      <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs" style={{ color: "var(--color-text-muted)" }}>
+        {run.segments.map((s) => (
+          <li key={s.kind} className="flex items-center gap-1.5">
+            <KeyDot className={`factory-kind-${s.kind}`} />
+            {duration(s.minutes)} {s.label}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -112,7 +126,13 @@ function ControlRoom({ runs, waiting }: { runs: Runs; waiting: number }) {
           ))}
         </div>
         <Label tone="dim" className="mt-2 block">
-          last {runs.recent.length} workflow runs, oldest first
+          last {runs.recent.length} workflow runs, oldest first ·{" "}
+          {(["pass", "fail", "running"] as const).map((o) => (
+            <span key={o} className="ml-2 inline-flex items-center gap-1.5">
+              <KeyDot className={`factory-run-${o}`} />
+              {o === "pass" ? "passed" : o === "fail" ? "failed" : "running"}
+            </span>
+          ))}
         </Label>
         {runs.failing.length > 0 && (
           <ul className="mt-3 flex flex-col gap-1 text-sm leading-6">
@@ -193,6 +213,14 @@ export default async function Factory() {
                     </li>
                   ))}
                 </ol>
+                <p className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 font-mono text-xs" style={{ color: "var(--color-text-muted)" }}>
+                  {(["agent", "check", "ship"] as const).map((k) => (
+                    <span key={k} className="inline-flex items-center gap-1.5">
+                      <KeyDot className={`factory-kind-${k}`} />
+                      {k === "agent" ? "agents" : k === "check" ? "checks" : "shipping"}
+                    </span>
+                  ))}
+                </p>
                 {!state ? (
                   <p className="mt-4 text-sm" style={{ color: "var(--color-text-muted)" }}>
                     Live status is unavailable right now.
@@ -213,11 +241,11 @@ export default async function Factory() {
                 ) : (
                   last && (
                     <p className="factory-chip factory-chip-done">
-                      ✓ nothing in progress · last shipped{" "}
+                      ✓ all clear, ready for the next issue · last shipped{" "}
                       <a href={last.href} className="factory-link">
                         {last.label}
                       </a>{" "}
-                      {last.title} · {date(last.merged)}
+                      {last.title}
                     </p>
                   )
                 )}

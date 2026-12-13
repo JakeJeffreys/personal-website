@@ -90,6 +90,15 @@
   color: var(--color-accent-ink);
 }
 
+/* Key dots: the same colors as the strip, the last-run bar and the run dots, explained in place. */
+.factory-key-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--kind);
+}
+
 .factory-loop-icon {
   color: var(--kind);
 }
@@ -130,24 +139,25 @@
   text-underline-offset: 6px;
 }
 
-/* Deploys per day: thin bars on a baseline, no axis. */
+/* Running total of deploys: a stepped line with a faint fill, no axis. */
 .factory-spark {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 28px;
+  display: block;
+  width: 100%;
   max-width: 16rem;
+  height: 28px;
+  overflow: visible;
 }
 
-.factory-spark-bar {
-  flex: 1;
-  min-height: 2px;
-  border-radius: 1px;
-  background-color: var(--color-accent);
+.factory-spark-area {
+  fill: var(--color-accent-glow);
 }
 
-.factory-spark-zero {
-  background-color: var(--color-border);
+.factory-spark-line {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
 
 /* The last run as one thin bar, split where the time went. */

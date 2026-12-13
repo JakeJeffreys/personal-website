@@ -1,7 +1,7 @@
 const REPO = "JakeJeffreys/personal-website";
 const API = `https://api.github.com/repos/${REPO}`;
 // Unauthenticated GitHub allows 60 calls an hour. Live state: 2 calls plus one per open agent PR, every 10 minutes.
-// Plus 1 call for recent workflow runs every 10 minutes, and history (deploys and the last run): 4 to 10 calls, hourly.
+// Plus 1 call for recent workflow runs every 10 minutes, and history (deploys and the last run): 4 to 12 calls, hourly.
 const REVALIDATE = 600;
 const HISTORY = 3600;
 
@@ -11,7 +11,8 @@ export type Item = { label: string; title: string; href: string; stage: StageId;
 export type Delivery = { label: string; title: string; href: string; merged: string };
 export type Segment = { kind: "agent" | "check" | "wait" | "ship"; label: string; minutes: number };
 export type Run = { label: string; href: string; segments: Segment[]; minutes: number };
-export type Deploys = { perDay: number[]; total: number };
+/** Running total of production deploys at the end of each week, oldest first. Only ever climbs, so quiet weeks read as a plateau. */
+export type Deploys = { cumulative: number[]; total: number; since: string };
 export type Outcome = "pass" | "fail" | "running" | "cancelled";
 export type Runs = {
   recent: { outcome: Outcome; title: string }[];
@@ -91,9 +92,9 @@ async function getRun(p: Pull): Promise<Run | null> {
 
   const segments: Segment[] = [
     { kind: "agent", label: "building", minutes: minutesBetween(labeled, p.created_at) },
-    { kind: "check", label: "checks and review", minutes: minutesBetween(p.created_at, approved) },
+    { kind: "check", label: "tests and review", minutes: minutesBetween(p.created_at, approved) },
     { kind: "wait", label: "waiting for me", minutes: minutesBetween(approved, p.merged_at) },
-    { kind: "ship", label: "deploy and production check", minutes: minutesBetween(p.merged_at, live) },
+    { kind: "ship", label: "shipping", minutes: minutesBetween(p.merged_at, live) },
   ];
   return { label: `#${p.number}`, href: p.html_url, segments, minutes: minutesBetween(labeled, live) };
 }
@@ -144,19 +145,19 @@ async function getRuns(): Promise<Runs> {
   };
 }
 
-/** Production deploys per UTC day for the last 30 days, oldest first. */
-async function getDeploys(): Promise<Deploys> {
-  const deployments = await get<Deployment[]>("/deployments?environment=Production&per_page=100", HISTORY);
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
-  const perDay = Array<number>(30).fill(0);
-  for (const d of deployments) {
-    const day = new Date(d.created_at);
-    day.setUTCHours(0, 0, 0, 0);
-    const ago = Math.round((today.getTime() - day.getTime()) / 86400000);
-    if (ago >= 0 && ago < 30) perDay[29 - ago]++;
+async function getDeploys(): Promise<Deploys | null> {
+  const all: Deployment[] = [];
+  for (let page = 1; page <= 3; page++) {
+    const batch = await get<Deployment[]>(`/deployments?environment=Production&per_page=100&page=${page}`, HISTORY);
+    all.push(...batch);
+    if (batch.length < 100) break;
   }
-  return { perDay, total: perDay.reduce((a, b) => a + b, 0) };
+  const times = all.map((d) => Date.parse(d.created_at)).sort((a, b) => a - b);
+  if (!times.length) return null;
+  const week = 7 * 86400000;
+  const weeks = Math.floor((Date.now() - times[0]) / week) + 1;
+  const cumulative = Array.from({ length: weeks }, (_, i) => times.filter((t) => t < times[0] + (i + 1) * week).length);
+  return { cumulative, total: times.length, since: new Date(times[0]).toISOString() };
 }
 
 /** Where each piece of live work sits in the pipeline. Returns null if GitHub can't be reached. */
