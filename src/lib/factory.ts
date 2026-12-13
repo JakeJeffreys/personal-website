@@ -3,7 +3,7 @@ const API = `https://api.github.com/repos/${REPO}`;
 // Unauthenticated GitHub allows 60 calls an hour; this is 2 calls plus one per open agent PR, every 10 minutes.
 const REVALIDATE = 600;
 
-export type StageId = "loop" | "spec" | "build" | "inspect" | "review" | "gate" | "deploy" | "prod";
+export type StageId = "spec" | "build" | "inspect" | "review" | "gate" | "deploy" | "prod";
 
 export type Item = { label: string; title: string; href: string; stage: StageId; status: string };
 export type Delivery = { label: string; title: string; href: string; merged: string };
