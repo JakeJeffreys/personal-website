@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Label, SectionHeading } from "@/components/ui";
-import { getFactoryState, type StageId } from "@/lib/factory";
+import { getFactoryState, type Deploys, type Run, type StageId } from "@/lib/factory";
 import "./factory.css";
 
 type Kind = "agent" | "check" | "ship";
@@ -19,6 +19,54 @@ const STAGES: Stage[] = [
 
 const date = (iso: string) =>
   new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const duration = (m: number) =>
+  m < 1 ? "under a minute" : m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`;
+
+/** One bar per day, oldest first. The caption carries the numbers, so the bars stay unlabelled. */
+function DeploySparkline({ deploys }: { deploys: Deploys }) {
+  const max = Math.max(...deploys.perDay, 1);
+  return (
+    <div className="mt-5">
+      <div className="factory-spark" aria-hidden="true">
+        {deploys.perDay.map((n, i) => (
+          <span key={i} className={n ? "factory-spark-bar" : "factory-spark-bar factory-spark-zero"} style={{ height: n ? `${Math.max((n / max) * 100, 12)}%` : undefined }} />
+        ))}
+      </div>
+      <Label className="mt-2 block">{deploys.total} production deploys · last 30 days</Label>
+    </div>
+  );
+}
+
+/** Where the time went on the last shipped PR, in the same colors as the stage tags. */
+function LastRun({ run }: { run: Run }) {
+  const wait = run.segments.find((s) => s.kind === "wait")?.minutes ?? 0;
+  return (
+    <div className="mt-4">
+      <div className="factory-run" aria-hidden="true">
+        {run.segments.map((s) => (
+          <span
+            key={s.kind}
+            className={`factory-run-seg factory-kind-${s.kind}`}
+            style={{ flexGrow: Math.max(s.minutes, 0.01) }}
+            title={`${s.label}: ${duration(s.minutes)}`}
+          />
+        ))}
+      </div>
+      <p className="mt-2 text-sm leading-6" style={{ color: "var(--color-text-muted)" }}>
+        <a href={run.href} className="factory-link font-mono">
+          {run.label}
+        </a>{" "}
+        went from build label to live in {duration(run.minutes)}
+        {wait >= 1 ? `, ${duration(wait)} of it waiting for me` : ""}.
+        <span className="sr-only">
+          {" "}
+          {run.segments.map((s) => `${s.label}: ${duration(s.minutes)}`).join(", ")}.
+        </span>
+      </p>
+    </div>
+  );
+}
+
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" });
 
@@ -46,6 +94,7 @@ export default async function Factory() {
                   {state.shipped}
                 </p>
                 <Label className="mt-1 block">PRs shipped by agents so far</Label>
+                {state.deploys && state.deploys.total > 0 && <DeploySparkline deploys={state.deploys} />}
               </div>
             )}
 
@@ -60,6 +109,7 @@ export default async function Factory() {
                     ? `${items.length} in progress, each marked on its stage.`
                     : "Nothing in progress. The last PR shipped is marked on the production check."}
               </p>
+              {state?.lastRun && <LastRun run={state.lastRun} />}
               {state && (
                 <Label tone="dim" className="mt-2 block">
                   checked {time(state.fetchedAt)} UTC

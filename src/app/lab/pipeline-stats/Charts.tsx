@@ -104,3 +104,31 @@ export function OutcomesChart({ rows }: { rows: PrRow[] }) {
     </>
   );
 }
+
+/** One stacked bar: who merged each agent PR. The number this pipeline is trying to move. */
+export function AutonomyChart({ rows }: { rows: PrRow[] }) {
+  if (rows.length === 0) return null;
+  const parts = [
+    { label: "merged by the gate", n: rows.filter((r) => r.autoMerged).length, fill: "var(--color-accent)" },
+    { label: "merged by me", n: rows.filter((r) => r.outcome === "merged" && !r.autoMerged).length, fill: "var(--color-text-dim)" },
+    { label: "not merged", n: rows.filter((r) => r.outcome !== "merged").length, fill: "var(--color-border)" },
+  ];
+  const summary = `Of ${rows.length} agent PRs: ${parts.map((p) => `${p.n} ${p.label}`).join(", ")}.`;
+  return (
+    <>
+      <div role="img" aria-label={summary}>
+        <div aria-hidden="true" className="flex h-4 gap-0.5 overflow-hidden rounded-sm">
+          {parts.map((p) => (p.n > 0 ? <span key={p.label} style={{ flex: p.n, background: p.fill }} /> : null))}
+        </div>
+      </div>
+      <ul className={`mt-3 flex flex-wrap gap-x-4 gap-y-1 ${mono}`} style={muted}>
+        {parts.map((p) => (
+          <li key={p.label} className="flex items-center gap-1.5">
+            <span className="inline-block size-2.5" style={p.n > 0 ? { background: p.fill } : { border: "1px solid var(--color-border)" }} aria-hidden="true" />
+            {p.label}: {p.n}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
