@@ -71,6 +71,45 @@
   letter-spacing: 0.04em;
 }
 
+.factory-kind-wait {
+  --kind: var(--color-text-dim);
+}
+
+/* Deploys per day: thin bars on a baseline, no axis. */
+.factory-spark {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 28px;
+  max-width: 16rem;
+}
+
+.factory-spark-bar {
+  flex: 1;
+  min-height: 2px;
+  border-radius: 1px;
+  background-color: var(--color-accent);
+}
+
+.factory-spark-zero {
+  background-color: var(--color-border);
+}
+
+/* The last run as one thin bar, split where the time went. */
+.factory-run {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  max-width: 16rem;
+}
+
+.factory-run-seg {
+  min-width: 3px;
+  flex-basis: 0;
+  border-radius: 1px;
+  background-color: var(--kind);
+}
+
 .factory-loop-icon {
   color: var(--kind);
 }

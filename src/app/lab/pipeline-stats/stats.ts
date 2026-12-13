@@ -27,6 +27,8 @@ export type PrRow = {
   autoRevisions: number;
   reviseComments: number;
   needsJake: boolean;
+  /** The merge gate merged it, not Jake. */
+  autoMerged: boolean;
   outcome: Outcome;
   buildToPrMin: number | null;
   toProdMin: number | null;
@@ -118,6 +120,9 @@ export async function getPipelineStats(): Promise<Stats | null> {
           .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
 
         const outcome: Outcome = p.merged_at ? "merged" : p.state === "open" ? "open" : "closed";
+        const autoMerged =
+          outcome === "merged" &&
+          own.some((c) => c.body.startsWith("<!-- merge-policy -->") && c.body.includes("auto-merging"));
         return {
           pr: p.number,
           prUrl: p.html_url,
@@ -128,6 +133,7 @@ export async function getPipelineStats(): Promise<Stats | null> {
           autoRevisions,
           reviseComments,
           needsJake,
+          autoMerged,
           outcome,
           buildToPrMin: buildLabel ? minutes(buildLabel.created_at, p.created_at) : null,
           toProdMin: live ? minutes(p.created_at, live.created_at) : null,

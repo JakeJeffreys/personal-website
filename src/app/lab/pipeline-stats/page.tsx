@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, Label, SectionHeading } from "@/components/ui";
-import { OutcomesChart, TimeToProdChart } from "./Charts";
+import { AutonomyChart, OutcomesChart, TimeToProdChart } from "./Charts";
 import { formatMinutes, getPipelineStats, pct } from "./stats";
 
 export const metadata: Metadata = {
@@ -91,6 +91,17 @@ export default async function PipelineStatsPage() {
                 Charts
               </h2>
               <div className="grid gap-6">
+                <Card>
+                  <figure className="p-5">
+                    <figcaption className="mb-3 font-mono text-xs uppercase tracking-[0.14em]" style={link}>
+                      Who merged it
+                    </figcaption>
+                    <AutonomyChart rows={stats.rows} />
+                    <p className="mt-2 text-xs" style={muted}>
+                      Lab-only PRs that pass every rule merge themselves. Everything else waits for me.
+                    </p>
+                  </figure>
+                </Card>
                 <Card>
                   <figure className="p-5">
                     <figcaption className="mb-3 font-mono text-xs uppercase tracking-[0.14em]" style={link}>
