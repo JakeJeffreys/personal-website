@@ -16,6 +16,10 @@
   --color-heat-1: var(--theme-heat-1);
   --color-heat-2: var(--theme-heat-2);
   --color-heat-3: var(--theme-heat-3);
+  --color-pipe-spec: var(--theme-pipe-spec);
+  --color-pipe-code: var(--theme-pipe-code);
+  --color-pipe-signal: var(--theme-pipe-signal);
+  --color-pipe-lift: var(--theme-pipe-lift);
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
@@ -48,6 +52,12 @@
   --theme-heat-2: #60a5fa;
   --theme-heat-3: #1d4ed8;
 
+  /* Homepage factory drawing: color-coded services, like a building that exposes its ducts. 3:1+ on surface. */
+  --theme-pipe-spec: #2563eb;
+  --theme-pipe-code: #15803d;
+  --theme-pipe-signal: #a16207;
+  --theme-pipe-lift: #dc2626;
+
   --radius-card: 6px;
   /* Overlays only (palette, menus); barely visible */
   --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.12);
@@ -74,6 +84,11 @@ html.dark {
   --theme-heat-1: #1e3a8a;
   --theme-heat-2: #2563eb;
   --theme-heat-3: #60a5fa;
+
+  --theme-pipe-spec: #60a5fa;
+  --theme-pipe-code: #4ade80;
+  --theme-pipe-signal: #facc15;
+  --theme-pipe-lift: #f87171;
 
   --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.4);
   --scrim: rgba(0, 0, 0, 0.6);

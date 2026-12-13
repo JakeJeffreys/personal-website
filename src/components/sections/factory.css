@@ -1,0 +1,172 @@
+/* The factory section: the pipeline drawn as a building section with its services exposed. */
+.factory-building {
+  --lane: 12px;
+  --risers: calc(var(--lane) * 4 + 8px);
+  --shaft: 52px;
+  border: 1px solid var(--color-border);
+  border-top: 3px solid var(--color-text-dim);
+  border-radius: var(--radius-card);
+  background-color: var(--color-surface);
+  overflow: hidden;
+}
+
+@media (min-width: 640px) {
+  .factory-building {
+    --lane: 16px;
+    --shaft: 64px;
+  }
+}
+
+.factory-floor {
+  display: grid;
+  grid-template-columns: var(--risers) minmax(0, 1fr) var(--shaft);
+  border-top: 1px solid var(--color-border);
+}
+
+.factory-floor-prod {
+  border-top: 0;
+}
+
+/* Below ground: a heavier slab and a faint hatch, like the basement in a section drawing. */
+.factory-floor-plant {
+  border-top: 2px solid var(--color-text-dim);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 7px,
+    var(--color-surface-2) 7px 8px
+  );
+}
+
+.factory-room {
+  padding: 14px 12px 14px 6px;
+}
+
+.factory-here {
+  color: var(--color-text);
+}
+
+/* Risers. Each pipe branches off at its own height so crossing taps stay readable. */
+.factory-risers {
+  position: relative;
+}
+
+.factory-pipe {
+  --y: calc(50% + (var(--i) - 1.5) * 8px);
+  position: absolute;
+  inset: 0 auto 0 calc(var(--i) * var(--lane) + var(--lane) / 2 + 4px);
+}
+
+.factory-run {
+  position: absolute;
+  left: -1.5px;
+  border-left: 3px solid var(--pipe);
+}
+
+.factory-run-up {
+  top: -2px;
+  bottom: calc(100% - var(--y));
+}
+
+.factory-run-down {
+  top: var(--y);
+  bottom: 0;
+}
+
+.factory-tap {
+  position: absolute;
+  top: calc(var(--y) - 1.5px);
+  left: -1.5px;
+  width: calc((4 - var(--i)) * var(--lane) - var(--lane) / 2 + 4px);
+  border-top: 3px solid var(--pipe);
+}
+
+.factory-tap::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: -6px;
+  width: 6px;
+  height: 9px;
+  border-radius: 1px;
+  background-color: var(--pipe);
+}
+
+.factory-pipe-lessons {
+  --pipe: var(--color-text-dim);
+}
+.factory-pipe-spec {
+  --pipe: var(--color-pipe-spec);
+}
+.factory-pipe-code {
+  --pipe: var(--color-pipe-code);
+}
+.factory-pipe-signal {
+  --pipe: var(--color-pipe-signal);
+}
+
+.factory-pipe-lessons .factory-run {
+  border-left-style: dashed;
+}
+.factory-pipe-lessons .factory-tap {
+  border-top-style: dashed;
+}
+
+/* The glass lift: a tinted shaft through every slab, with a car on the floor where the work is. */
+.factory-shaft {
+  position: relative;
+  margin: -1px 8px 0 0;
+  border-inline: 1px solid var(--color-border);
+  background-color: color-mix(in srgb, var(--color-surface-2) 45%, transparent);
+}
+
+.factory-cab {
+  position: absolute;
+  top: 50%;
+  inset-inline: 3px;
+  transform: translateY(-50%);
+  padding: 6px 0;
+  border: 2px solid var(--color-pipe-lift);
+  border-radius: 3px;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.factory-cab-parked {
+  border-style: dashed;
+  color: var(--color-text-muted);
+}
+
+.factory-cab-more {
+  display: block;
+  color: var(--color-text-muted);
+}
+
+/* Legend */
+.factory-swatch {
+  display: inline-block;
+  flex: none;
+  width: 28px;
+  border-top: 3px solid var(--pipe);
+}
+
+.factory-swatch.factory-pipe-lessons {
+  border-top-style: dashed;
+}
+
+.factory-swatch-lift {
+  width: 16px;
+  height: 14px;
+  margin-inline: 6px;
+  border: 2px solid var(--color-pipe-lift);
+  border-radius: 3px;
+}
+
+.factory-link {
+  color: var(--color-accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
