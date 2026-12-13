@@ -6,14 +6,14 @@ import "./factory.css";
 type Kind = "agent" | "check" | "ship";
 
 // In pipeline order. /lab/pipeline has the full story for each stage.
-const STAGES: { id: StageId; kind: Kind; name: string; full: string }[] = [
-  { id: "spec", kind: "agent", name: "Spec", full: "Spec agent" },
-  { id: "build", kind: "agent", name: "Build", full: "Build agent" },
-  { id: "inspect", kind: "check", name: "Tests", full: "CI and holdout tests" },
-  { id: "review", kind: "agent", name: "Review", full: "Review agent" },
-  { id: "gate", kind: "check", name: "Gate", full: "Merge gate" },
-  { id: "deploy", kind: "ship", name: "Deploy", full: "Deploy" },
-  { id: "prod", kind: "ship", name: "Live", full: "Production check" },
+const STAGES: { id: StageId; kind: Kind; name: string; does: string }[] = [
+  { id: "spec", kind: "agent", name: "Spec agent", does: "I file an idea from my phone; it becomes checkable criteria." },
+  { id: "build", kind: "agent", name: "Build agent", does: "Writes the change on its own branch and opens a PR." },
+  { id: "inspect", kind: "check", name: "Tests", does: "Lint, types, smoke tests, Lighthouse, and holdout tests the builder never saw." },
+  { id: "review", kind: "agent", name: "Review agent", does: "A second model checks the PR against the issue and screenshots." },
+  { id: "gate", kind: "check", name: "Merge gate", does: "Lab PRs merge themselves; everything else waits for me." },
+  { id: "deploy", kind: "ship", name: "Deploy", does: "Vercel ships main to production." },
+  { id: "prod", kind: "ship", name: "Production check", does: "Smoke tests run on the live site, then the issue closes." },
 ];
 
 const time = (iso: string) =>
@@ -134,7 +134,6 @@ export default async function Factory() {
   const state = await getFactoryState();
   const items = state?.items ?? [];
   const last = state?.lastDelivery ?? null;
-  const live = new Set(items.map((it) => it.stage));
 
   return (
     <section id="factory" className="px-6 py-16">
@@ -160,6 +159,7 @@ export default async function Factory() {
 
             {state?.lastRun && <LastRun run={state.lastRun} />}
 
+
             <p className="flex flex-wrap gap-x-5 font-mono text-sm">
               <Link href="/lab/pipeline-stats" className="factory-link inline-flex min-h-11 items-center">
                 pipeline stats →
@@ -174,21 +174,51 @@ export default async function Factory() {
             <div className="factory" aria-live="polite">
               <div className="px-4 pt-1 pb-4">
                 <PanelHeader title="Pipeline" href="/lab/pipeline" more="how each stage works" />
-                <ol className="factory-strip" aria-label="Pipeline stages, in order">
-                  {STAGES.map((s) => (
-                    <li key={s.id} className={`factory-step factory-kind-${s.kind}${live.has(s.id) ? " factory-step-live" : ""}`}>
-                      <span className="factory-node" aria-hidden="true" />
-                      <span className="factory-step-name" aria-hidden="true">
-                        {s.name}
-                      </span>
-                      <span className="sr-only">
-                        {s.full}
-                        {live.has(s.id) ? ", work in progress" : ""}
-                      </span>
-                    </li>
-                  ))}
+                <ol className="factory-rail" aria-label="Pipeline stages, in order">
+                  {STAGES.map((s) => {
+                    const here = items.filter((it) => it.stage === s.id);
+                    const shipped = state && !items.length && s.id === "prod" ? last : null;
+                    return (
+                      <li key={s.id} className={`factory-stage factory-kind-${s.kind}${here.length ? " factory-stage-live" : ""}`}>
+                        <span className="factory-node" aria-hidden="true" />
+                        <p className="text-sm font-semibold leading-5" style={{ color: "var(--color-text)" }}>
+                          {s.name}
+                        </p>
+                        {/* Phones get names only; /lab/pipeline has the detail. */}
+                        <p className="factory-does hidden text-sm leading-5 sm:block" style={{ color: "var(--color-text-muted)" }}>
+                          {s.does}
+                        </p>
+                        {here.map((it) => (
+                          <p key={it.label} className="factory-now">
+                            <span className="factory-dot" aria-hidden="true">
+                              ●
+                            </span>{" "}
+                            now:{" "}
+                            <a href={it.href} className="factory-link">
+                              {it.label}
+                            </a>{" "}
+                            {it.title} · {it.status}
+                          </p>
+                        ))}
+                        {shipped && (
+                          <p className="factory-now factory-now-done">
+                            ✓ all clear · last shipped{" "}
+                            <a href={shipped.href} className="factory-link">
+                              {shipped.label}
+                            </a>{" "}
+                            {shipped.title}
+                          </p>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ol>
-                <p className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 font-mono text-xs" style={{ color: "var(--color-text-muted)" }}>
+                {!state && (
+                  <p className="mt-2 text-sm" style={{ color: "var(--color-text-muted)" }}>
+                    Live status is unavailable right now.
+                  </p>
+                )}
+                <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs" style={{ color: "var(--color-text-muted)" }}>
                   {(["agent", "check", "ship"] as const).map((k) => (
                     <span key={k} className="inline-flex items-center gap-1.5">
                       <KeyDot className={`factory-kind-${k}`} />
@@ -196,34 +226,6 @@ export default async function Factory() {
                     </span>
                   ))}
                 </p>
-                {!state ? (
-                  <p className="mt-4 text-sm" style={{ color: "var(--color-text-muted)" }}>
-                    Live status is unavailable right now.
-                  </p>
-                ) : items.length ? (
-                  items.map((it) => (
-                    <p key={it.label} className="factory-chip">
-                      <span className="factory-dot" aria-hidden="true">
-                        ●
-                      </span>{" "}
-                      now:{" "}
-                      <a href={it.href} className="factory-link">
-                        {it.label}
-                      </a>{" "}
-                      {it.title} · {it.status}
-                    </p>
-                  ))
-                ) : (
-                  last && (
-                    <p className="factory-chip factory-chip-done">
-                      ✓ all clear, ready for the next issue · last shipped{" "}
-                      <a href={last.href} className="factory-link">
-                        {last.label}
-                      </a>{" "}
-                      {last.title}
-                    </p>
-                  )
-                )}
                 <p className="mt-3 text-xs leading-5" style={{ color: "var(--color-text-muted)" }}>
                   <span className="factory-loop-icon factory-kind-agent" aria-hidden="true">
                     ↺
@@ -233,15 +235,20 @@ export default async function Factory() {
               </div>
             </div>
 
-            {state?.runs && <ControlRoom runs={state.runs} waiting={items.filter((it) => it.status === "waiting for me").length} />}
-
-            {state && (
-              <Label tone="dim" className="block">
-                checked {time(state.fetchedAt)} UTC
-              </Label>
-            )}
           </div>
         </div>
+
+        {/* Full width under both columns: the story and the pipeline rail end at about the same height. */}
+        {state?.runs && (
+          <div className="mt-4">
+            <ControlRoom runs={state.runs} waiting={items.filter((it) => it.status === "waiting for me").length} />
+          </div>
+        )}
+        {state && (
+          <Label tone="dim" className="mt-4 block">
+            checked {time(state.fetchedAt)} UTC
+          </Label>
+        )}
       </div>
     </section>
   );
