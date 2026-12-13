@@ -119,10 +119,10 @@ export const stages: Stage[] = [
       "Lighthouse can't drop more than the zone's tolerance compared with main.",
     ],
     extra: {
-      heading: "Observe mode (on today)",
+      heading: "Auto-merge (lab only)",
       items: [
-        "The gate only labels the PR would-merge or needs-jake and explains why. I merge by hand.",
-        "Turning observe off would let passing PRs use GitHub's auto-merge (squash).",
+        "A PR that only touches the lab and passes every rule is merged by the gate, pinned to the commit it judged.",
+        "Everything else is labelled would-merge or needs-jake with the reasons, and I merge by hand.",
       ],
     },
   },
@@ -130,7 +130,7 @@ export const stages: Stage[] = [
     id: "deploy",
     title: "Vercel deploy",
     short: "Merging to main deploys to production.",
-    trigger: "A merge to main.",
+    trigger: "A merge to main, by the gate for lab PRs or by me for everything else.",
     runner: "Vercel.",
     guardrails: ["Every PR already had its own preview deploy. Only main reaches production."],
   },
@@ -193,8 +193,8 @@ export const loops: Loop[] = [
 ];
 
 export const zones: { name: string; rule: string }[] = [
-  { name: "Lab", rule: "Looser: up to 1,200 changed lines, Lighthouse may dip 5 points." },
-  { name: "Everything else", rule: "Up to 400 lines, Lighthouse tolerance 3 points." },
+  { name: "Lab", rule: "Looser: up to 1,200 changed lines, Lighthouse may dip 5 points. The only zone that merges itself." },
+  { name: "Everything else", rule: "Up to 400 lines, Lighthouse tolerance 3 points. I merge it." },
   { name: "Global layout and styles", rule: "Stricter: homepage, layout, globals.css, nav and paper components. 150 lines, tolerance 2 points." },
   { name: "Résumé and about", rule: "Facts about me always get a human read. These never auto-merge." },
   { name: "Protected files", rule: "Workflows, CLAUDE.md, merge policy, CI scripts, tests, package.json, lockfile and config files always need me." },

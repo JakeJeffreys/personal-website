@@ -2,8 +2,8 @@
 # after the review agent posts. The copy on main is always the one used, so a PR can't loosen its own rules.
 
 # true: only label PRs would-merge / needs-jake and explain why. Jake merges by hand.
-# false: PRs that pass get GitHub's native auto-merge (squash).
-observe: true
+# false: PRs that pass are merged by the gate. Only zones without `auto_merge: false` qualify, which today is just lab.
+observe: false
 
 # Every PR, every zone: CI green, the review agent approved the current commit, not a draft.
 # Any of these files means needs-jake, no matter what else the PR does.
@@ -54,7 +54,10 @@ zones:
       - "src/components/paper/**"
     max_lines: 150
     lighthouse_tolerance: 2
+    auto_merge: false
 
+# Anything outside the zones above: still a human merge until it earns auto-merge like lab did.
 default:
   max_lines: 400
   lighthouse_tolerance: 3
+  auto_merge: false

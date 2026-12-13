@@ -21,13 +21,15 @@ jobs:
       group: merge-gate-${{ inputs.pr }}
       cancel-in-progress: true
     permissions:
-      actions: read
+      # write to dispatch CI on main after a merge
+      actions: write
       contents: write
       pull-requests: write
       issues: write
     env:
       GH_TOKEN: ${{ github.token }}
       PR: ${{ inputs.pr }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -64,5 +66,15 @@ jobs:
           fi
 
           if [ "$DECISION" = merge ] && [ "$OBSERVE" = false ]; then
-            gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --squash
+            # Pinned to the commit the policy just judged, so a push that lands mid-run can't ride along.
+            sha=$(jq -r .sha "$WORK/context.json")
+            if ! gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --merge --match-head-commit "$sha"; then
+              gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=needs-jake" > /dev/null
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/would-merge" > /dev/null 2>&1 || true
+              gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" \
+                --body "⚠️ The merge policy passed, but merging failed (a conflict, or a new push). [Run]($RUN_URL)"
+              exit 1
+            fi
+            # A merge made with GITHUB_TOKEN doesn't fire the push CI on main, which is the Lighthouse baseline.
+            gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main
           fi
