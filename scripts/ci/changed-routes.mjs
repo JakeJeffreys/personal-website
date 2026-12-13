@@ -14,7 +14,7 @@ for (const file of files) {
     if (existsSync(`src/app/lab/${lab[1]}/page.tsx`)) routes.add(`/lab/${lab[1]}`);
   } else if (file.startsWith("src/app/lab/")) {
     routes.add("/lab");
-  } else if (/^src\/(app\/(layout\.tsx|globals\.css)|components\/paper\/)/.test(file)) {
+  } else if (/^src\/(app\/(layout\.tsx|globals\.css)|components\/ui\/)/.test(file)) {
     // Shared by every page
     routes.add("/");
     routes.add("/lab");

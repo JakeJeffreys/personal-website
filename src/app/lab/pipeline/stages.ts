@@ -195,7 +195,7 @@ export const loops: Loop[] = [
 export const zones: { name: string; rule: string }[] = [
   { name: "Lab", rule: "Looser: up to 1,200 changed lines, Lighthouse may dip 5 points. The only zone that merges itself." },
   { name: "Everything else", rule: "Up to 400 lines, Lighthouse tolerance 3 points. I merge it." },
-  { name: "Global layout and styles", rule: "Stricter: homepage, layout, globals.css, nav and paper components. 150 lines, tolerance 2 points." },
+  { name: "Global layout and styles", rule: "Stricter: homepage, layout, globals.css, nav and the shared UI primitives. 150 lines, tolerance 2 points." },
   { name: "Résumé and about", rule: "Facts about me always get a human read. These never auto-merge." },
   { name: "Protected files", rule: "Workflows, CLAUDE.md, merge policy, CI scripts, tests, package.json, lockfile and config files always need me." },
 ];

@@ -51,7 +51,7 @@ zones:
       - src/app/layout.tsx
       - src/app/globals.css
       - src/components/Nav.tsx
-      - "src/components/paper/**"
+      - "src/components/ui/**"
     max_lines: 150
     lighthouse_tolerance: 2
     auto_merge: false
