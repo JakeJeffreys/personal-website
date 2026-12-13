@@ -25,7 +25,12 @@
 
 .factory-stage {
   position: relative;
-  padding: 6px 0 12px 28px;
+  padding: 6px 0 8px 28px;
+}
+@media (min-width: 640px) {
+  .factory-stage {
+    padding-bottom: 12px;
+  }
 }
 
 .factory-stage::before {

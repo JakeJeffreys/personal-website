@@ -183,7 +183,8 @@ export default async function Factory() {
                         <p className="text-sm font-semibold leading-5" style={{ color: "var(--color-text)" }}>
                           {s.name}
                         </p>
-                        <p className="mt-0.5 text-sm leading-5" style={{ color: "var(--color-text-muted)" }}>
+                        {/* Phones get names only; /lab/pipeline has the detail. */}
+                        <p className="mt-0.5 hidden text-sm leading-5 sm:block" style={{ color: "var(--color-text-muted)" }}>
                           {s.does}
                         </p>
                         {here.map((it) => (
