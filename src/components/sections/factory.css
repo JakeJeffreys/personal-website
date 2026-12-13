@@ -18,38 +18,35 @@
   --kind: var(--color-text-dim);
 }
 
-/* Pipeline strip: one line through seven nodes, each stretch in its stage's color. */
-.factory-strip {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  margin-top: 4px;
+/* Pipeline rail: one vertical line through the stages, each stretch in its stage's color. */
+.factory-rail {
+  margin-top: 2px;
 }
 
-.factory-step {
+.factory-stage {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
+  padding: 6px 0 12px 28px;
 }
 
-.factory-step::before {
+.factory-stage::before {
   content: "";
   position: absolute;
-  top: 6px;
-  left: 0;
-  right: 0;
-  border-top: 2px solid var(--kind);
+  left: 6px;
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid var(--kind);
 }
-.factory-step:first-child::before {
-  left: 50%;
+.factory-stage:first-child::before {
+  top: 14px;
 }
-.factory-step:last-child::before {
-  right: 50%;
+.factory-stage:last-child::before {
+  bottom: calc(100% - 14px);
 }
 
 .factory-node {
-  position: relative;
+  position: absolute;
+  left: 0;
+  top: 8px;
   width: 14px;
   height: 14px;
   border: 2px solid var(--kind);
@@ -57,32 +54,21 @@
   background-color: color-mix(in srgb, var(--kind) 30%, var(--color-surface));
 }
 
-.factory-step-live .factory-node {
+.factory-stage-live .factory-node {
   border-color: var(--color-accent);
   background-color: var(--color-accent);
   box-shadow: 0 0 0 4px var(--color-accent-glow);
 }
 
-.factory-step-name {
-  color: var(--color-text);
-  font-size: 12px;
-  line-height: 1.2;
-  text-align: center;
-}
-
-.factory-chip {
-  margin-top: 12px;
-  padding: 6px 10px;
-  border: 1px solid var(--color-accent-ink);
-  border-radius: var(--radius-card);
+.factory-now {
+  margin-top: 6px;
   color: var(--color-text);
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.5;
 }
 
-.factory-chip-done {
-  border-color: var(--color-border);
+.factory-now-done {
   color: var(--color-text-muted);
 }
 
