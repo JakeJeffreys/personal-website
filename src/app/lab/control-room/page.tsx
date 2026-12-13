@@ -113,7 +113,7 @@ export default async function ControlRoomPage() {
           </Card>
         ) : (
           <>
-            <dl className="mt-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="mt-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
               {[
                 { label: "running now", value: String(data.running) },
                 { label: "needs me", value: String(data.attention.length), alert: data.attention.length > 0 },
@@ -124,17 +124,17 @@ export default async function ControlRoomPage() {
                 },
               ].map((t) => (
                 <Card key={t.label}>
-                  <div className="flex h-full flex-col-reverse justify-end gap-1 p-4">
+                  <dl className="flex h-full flex-col-reverse justify-end gap-1 p-4">
                     <dt className="font-mono text-xs leading-4" style={muted}>
                       {t.label}
                     </dt>
                     <dd className={`text-2xl font-semibold tabular-nums tracking-tight${t.alert ? " cr-alert-text" : ""}`} style={t.alert ? undefined : heading}>
                       {t.value}
                     </dd>
-                  </div>
+                  </dl>
                 </Card>
               ))}
-            </dl>
+            </div>
 
             {data.attention.length > 0 && (
               <section aria-labelledby="needs-me" className="cr-attention mt-6">
