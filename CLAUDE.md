@@ -64,6 +64,7 @@ What still holds in the lab:
 - Accessibility: AA contrast, semantic elements, labelled controls, keyboard reachable, visible focus. Big motion needs a calm `useReducedMotion()` version.
 - Works at 390px with no horizontal scroll and is readable in both themes. Extra colors are CSS variables defined in the experiment's folder with values for light and dark, not hex scattered through components.
 - No new dependencies or external hosts, and the Lighthouse thresholds still pass.
+- Pages built from live data (the GitHub API) show "unknown" when a fetch fails or the fetched window doesn't reach back far enough. They never show a confident zero.
 - Everything stays inside `src/app/lab/<slug>/`, and the page keeps its "← the lab" back link so it still feels part of the site.
 
 ## Rules for agents
@@ -74,7 +75,8 @@ What still holds in the lab:
 - No new dependencies. Build it with what's installed.
 - No secrets, env vars, or new external hosts (APIs, scripts, images) without the issue asking for them.
 - Don't invent facts about Jake. Bio, résumé, and project details come from the issue text or existing content.
+- Page text that describes what the code does (option labels, takeaways, captions, footnotes, generated lines) must match the code. Read each claim against the code that backs it. If you can't run something to confirm a claim, soften the claim and say so in the PR.
 - One issue per PR. Core PRs aim for under 400 changed lines. Lab PRs can run to about 1,200 when the idea needs it; past that, split the work or say why in the PR. Reference the issue with `Implements #N`, not `Closes #N`: the issue is closed after the production deploy, not on merge.
-- Accessibility is part of done: semantic elements, labelled controls, keyboard reachable, visible focus, AA contrast.
+- Accessibility is part of done: semantic elements, labelled controls, keyboard reachable, visible focus, AA contrast. Two traps keep coming back: `overflow-hidden` on a card or wrapper clips the focus ring of a link or button inside it, and `disabled` (or a changing `key`) on the focused element drops focus to the page. Clip the inner art instead, and use `aria-disabled` with a guard.
 - Comments: one short line explaining why, only where it isn't obvious.
 - Before finishing, run the type check and the build and make sure both pass.
