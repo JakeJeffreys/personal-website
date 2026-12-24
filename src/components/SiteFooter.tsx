@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { GitBranch, Github, Linkedin, Mail } from "lucide-react";
+import { GitBranch, Github, Linkedin } from "lucide-react";
+import ContactReveal from "@/components/ContactReveal";
 
 const links = [
-  { label: "Email", href: "mailto:njjeffreys@gmail.com", Icon: Mail },
   { label: "GitHub", href: "https://github.com/jakejeffreys", Icon: Github },
   { label: "LinkedIn", href: "https://linkedin.com/in/jake-jeffreys", Icon: Linkedin },
 ];
@@ -23,7 +23,8 @@ export default function SiteFooter() {
             <li key={label}>
               <a
                 href={href}
-                {...(href.startsWith("mailto:") ? {} : { target: "_blank", rel: "noopener noreferrer" })}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="inline-flex min-h-11 items-center gap-2 underline-offset-4 hover:underline"
                 style={{ color: "var(--color-text)" }}
               >
@@ -32,6 +33,9 @@ export default function SiteFooter() {
               </a>
             </li>
           ))}
+          <li>
+            <ContactReveal />
+          </li>
           <li>
             <Link
               href="/lab/pipeline"

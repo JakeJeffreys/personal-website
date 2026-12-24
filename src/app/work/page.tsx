@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import ContactReveal from "@/components/ContactReveal";
 import Experience from "@/components/sections/Experience";
 import TechStack from "@/components/sections/TechStack";
 import GitHubActivity from "@/components/sections/GitHubActivity";
@@ -27,6 +28,7 @@ export default function WorkPage() {
           download the résumé (PDF) →
         </a>
       </p>
+      <ContactReveal className="px-6 pb-8 text-center" />
     </main>
   );
 }
